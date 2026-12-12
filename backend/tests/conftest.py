@@ -5,8 +5,9 @@ test database before the app reads its settings, so a developer's dev
 database is never touched.
 """
 
+import itertools
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 LOCAL_TEST_DATABASE_URL = (
@@ -19,12 +20,15 @@ os.environ["JWT_SECRET"] = "test-secret-at-least-32-bytes-long-for-hs256"
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.db import get_engine, get_session  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.models import ROLE_USER, User  # noqa: E402
+from app.security import create_access_token, hash_password  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -57,8 +61,41 @@ def db_session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(db_session: Session) -> TestClient:
-    """An HTTP client whose requests use the test's rolled-back session."""
-    app = create_app()
-    app.dependency_overrides[get_session] = lambda: db_session
+def app(db_session: Session) -> FastAPI:
+    """The application, wired to the test's rolled-back session."""
+    application = create_app()
+    application.dependency_overrides[get_session] = lambda: db_session
+    return application
+
+
+@pytest.fixture
+def client(app: FastAPI) -> TestClient:
     return TestClient(app)
+
+
+@pytest.fixture
+def create_user(db_session: Session) -> Callable[..., User]:
+    """Factory that inserts a user directly, e.g. create_user(role=ROLE_ADMIN)."""
+    counter = itertools.count(1)
+
+    def _create_user(email: str | None = None, role: str = ROLE_USER) -> User:
+        user = User(
+            email=email or f"user{next(counter)}@example.com",
+            password_hash=hash_password("s3cure-pass"),
+            role=role,
+        )
+        db_session.add(user)
+        db_session.commit()
+        return user
+
+    return _create_user
+
+
+@pytest.fixture
+def auth_headers() -> Callable[[User], dict[str, str]]:
+    """Builds an Authorization header carrying a valid token for the user."""
+
+    def _auth_headers(user: User) -> dict[str, str]:
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+    return _auth_headers
