@@ -135,3 +135,88 @@ def test_login_is_required(client, event, db_session):
 
     assert response.status_code == 401
     assert booking_count(db_session) == 0
+
+
+# Validation
+
+
+@pytest.mark.parametrize("tickets", [0, -1, 2.5, "2", True, None, 1_000_001])
+def test_tickets_must_be_a_positive_whole_number(client, headers, event, tickets, db_session):
+    response = client.post(bookings_url(event.id), json={"tickets": tickets}, headers=headers)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"] == "tickets"
+    assert booking_count(db_session) == 0
+
+
+def test_tickets_are_required(client, headers, event):
+    response = client.post(bookings_url(event.id), json={}, headers=headers)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"] == "tickets"
+
+
+def test_a_malformed_event_id_is_a_validation_error(client, headers):
+    response = client.post(bookings_url("not-a-uuid"), json={"tickets": 1}, headers=headers)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"] == "event_id"
+
+
+# Refusals: nothing is booked and no seats move
+
+
+def assert_nothing_changed(db_session, event, available_seats):
+    db_session.expire_all()
+    assert booking_count(db_session) == 0
+    assert db_session.get(Event, event.id).available_seats == available_seats
+
+
+def test_more_tickets_than_seats_left_is_refused(client, headers, event, db_session):
+    response = client.post(bookings_url(event.id), json={"tickets": 11}, headers=headers)
+
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "NOT_ENOUGH_SEATS"
+    assert "10" in error["message"]
+    assert_nothing_changed(db_session, event, 10)
+
+
+def test_a_sold_out_event_is_refused(client, headers, create_event, db_session):
+    sold_out = create_event(total_seats=50, available_seats=0)
+
+    response = client.post(bookings_url(sold_out.id), json={"tickets": 1}, headers=headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "NOT_ENOUGH_SEATS"
+    assert_nothing_changed(db_session, sold_out, 0)
+
+
+@pytest.mark.parametrize("started", [timedelta(0), timedelta(hours=2)])
+def test_an_event_that_has_started_is_refused(
+    client, headers, create_event, now, started, db_session
+):
+    running = create_event(starts_at=now - started, total_seats=10, available_seats=10)
+
+    response = client.post(bookings_url(running.id), json={"tickets": 1}, headers=headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_ALREADY_STARTED"
+    assert_nothing_changed(db_session, running, 10)
+
+
+def test_a_deleted_event_is_not_found(client, headers, create_event, db_session):
+    deleted = create_event(deleted=True, total_seats=10, available_seats=10)
+
+    response = client.post(bookings_url(deleted.id), json={"tickets": 1}, headers=headers)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "EVENT_NOT_FOUND"
+    assert_nothing_changed(db_session, deleted, 10)
+
+
+def test_an_unknown_event_is_not_found(client, headers):
+    response = client.post(bookings_url(uuid.uuid4()), json={"tickets": 1}, headers=headers)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "EVENT_NOT_FOUND"
