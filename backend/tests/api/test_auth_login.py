@@ -5,6 +5,8 @@ import os
 import jwt
 import pytest
 
+from app.services import auth as auth_service
+
 LOGIN_URL = "/api/auth/login"
 EMAIL = "alice@example.com"
 PASSWORD = "s3cure-pass"
@@ -83,3 +85,21 @@ def test_login_does_not_apply_registration_password_rules(client, registered_use
     response = login(client, password="short")
 
     assert response.status_code == 401
+
+
+def test_login_with_an_unknown_email_still_verifies_a_password_hash(client, monkeypatch):
+    """Without a hash check, unknown emails would be answered measurably faster
+    than wrong passwords, revealing which emails are registered."""
+    verified_hashes = []
+    real_verify = auth_service.verify_password
+
+    def spy(password_hash, password):
+        verified_hashes.append(password_hash)
+        return real_verify(password_hash, password)
+
+    monkeypatch.setattr(auth_service, "verify_password", spy)
+
+    response = login(client, email="nobody@example.com")
+
+    assert response.status_code == 401
+    assert len(verified_hashes) == 1
