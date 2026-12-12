@@ -90,6 +90,10 @@ Fields: id, code, name, venue, category, start time (`starts_at`), price,
   `min_price`/`max_price` (paise). Filters combine with AND, and ranges include
   their end values. Without `date_from`, only upcoming events are returned. With
   it, past events in the range are included.
+- `date_from`/`date_to` are calendar dates (`YYYY-MM-DD`) in IST, the zone the
+  UI shows: `date_to=2027-06-05` covers events up to 23:59:59 IST that day.
+- Search terms are trimmed (blank means no filter), and `%`, `_` and `\`
+  match literally. A reversed price or date range is a 422 on the upper bound.
 - Both endpoints share one query builder, sort by `starts_at` ascending, and
   paginate (`page`, `page_size`; default 20, maximum 100). Responses have the
   shape `{ items, total, page, page_size }`.
