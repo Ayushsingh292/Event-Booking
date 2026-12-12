@@ -18,7 +18,7 @@ export class ApiError extends Error {
 export const NETWORK_ERROR_MESSAGE =
   "Could not reach the server. Check your connection and try again.";
 
-type RequestOptions = { method?: string; body?: unknown; token?: string | null };
+export type RequestOptions = { method?: string; body?: unknown; token?: string | null };
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};

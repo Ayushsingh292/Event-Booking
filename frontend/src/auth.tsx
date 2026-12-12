@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 
-import { apiRequest } from "./api";
+import { ApiError, apiRequest, type RequestOptions } from "./api";
 
 export type User = { id: string; email: string; role: "user" | "admin" };
 type Session = { token: string; user: User };
@@ -44,9 +44,13 @@ function loadSession(): Session | null {
   return null;
 }
 
+/** An API call made as the logged-in user. */
+export type AuthedRequest = <T>(path: string, options?: Omit<RequestOptions, "token">) => Promise<T>;
+
 type AuthContextValue = {
   user: User | null;
   token: string | null;
+  request: AuthedRequest;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => void;
@@ -72,6 +76,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(next);
   }, []);
 
+  const token = session?.token ?? null;
+  const request = useCallback<AuthedRequest>(
+    async (path, options = {}) => {
+      try {
+        return await apiRequest(path, { ...options, token });
+      } catch (error) {
+        // The server no longer accepts this session (expired or revoked).
+        if (error instanceof ApiError && error.status === 401) logout();
+        throw error;
+      }
+    },
+    [token, logout],
+  );
+
   // Log out by itself when the token expires (tokens last one hour).
   useEffect(() => {
     const expiry = session && tokenExpiry(session.token);
@@ -83,12 +101,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user: session?.user ?? null,
-      token: session?.token ?? null,
+      token,
+      request,
       login: (email, password) => start("/auth/login", email, password),
       register: (email, password) => start("/auth/register", email, password),
       logout,
     }),
-    [session, start, logout],
+    [session, token, request, start, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
