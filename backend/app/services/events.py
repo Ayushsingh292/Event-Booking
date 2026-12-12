@@ -12,6 +12,7 @@ from app.errors import (
     EventAlreadyStarted,
     EventCodeTaken,
     EventNotFound,
+    SeatLimitExceeded,
     StartTimeNotInFuture,
 )
 from app.models import (
@@ -21,7 +22,7 @@ from app.models import (
     Booking,
     Event,
 )
-from app.schemas import EventCreate, EventSearch, EventUpdate
+from app.schemas import MAX_SEATS, EventCreate, EventSearch, EventUpdate
 
 EVENT_CODE_CONSTRAINT = "uq_events_code"
 
@@ -109,6 +110,8 @@ def delete_event(session: Session, event_id: uuid.UUID, now: datetime) -> None:
 def add_seats(session: Session, event_id: uuid.UUID, seats: int, now: datetime) -> Event:
     """Grow an event's capacity: total and available seats rise together."""
     event = _get_changeable_event(session, event_id, now)
+    if event.total_seats + seats > MAX_SEATS:
+        raise SeatLimitExceeded(f"An event can have at most {MAX_SEATS:,} seats")
     event.total_seats += seats
     event.available_seats += seats
     session.commit()

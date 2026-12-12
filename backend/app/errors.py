@@ -64,6 +64,11 @@ class EventAlreadyStarted(AppError):
     code = "EVENT_ALREADY_STARTED"
 
 
+class SeatLimitExceeded(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "SEAT_LIMIT_EXCEEDED"
+
+
 def error_response(
     status_code: int,
     code: str,
