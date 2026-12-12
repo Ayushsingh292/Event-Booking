@@ -7,6 +7,7 @@ bookings and cancellations are covered by real concurrency tests.
 
 ![Upcoming events](docs/screenshots/02-events.png)
 
+- **Live demo:** <https://event-booking-orpin.vercel.app>
 - **Design decisions:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Test report:** [docs/test-report/](docs/test-report/)
 - **AI session history:** [prompts/](prompts/)
@@ -18,6 +19,7 @@ bookings and cancellations are covered by real concurrency tests.
 - [How it works](#how-it-works)
 - [API](#api)
 - [Local setup](#local-setup)
+- [Deployment](#deployment)
 - [Running the tests](#running-the-tests)
 - [Test report](#test-report)
 - [Screenshots](#screenshots)
@@ -188,6 +190,26 @@ npm run dev
 
 Open <http://localhost:5173>. The dev server forwards `/api` to the backend on port
 8000. `npm run build` type-checks and builds the production bundle into `dist/`.
+
+## Deployment
+
+The live demo runs on Vercel with a Neon Postgres database. [vercel.json](vercel.json)
+deploys the repo as one project with two services: the React build serves every
+page, and `/api/*` goes to the FastAPI app (`app.main:app`) as a Python function.
+The browser talks to a single origin, so CORS isn't needed. Every push to `main`
+redeploys.
+
+The project needs three environment variables:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Neon's pooled connection string (`postgresql://` URLs are accepted as they are) |
+| `DIRECT_DATABASE_URL` | Neon's direct connection string, used for migrations |
+| `JWT_SECRET` | A long random value, different from the local one |
+
+The database engine uses no connection pool of its own (Neon's pooler does that) and
+turns off prepared statements, which a transaction-mode pooler doesn't support. The
+function runs in Vercel's `cle1` region, close to the database in AWS us-east-2.
 
 ## Running the tests
 
