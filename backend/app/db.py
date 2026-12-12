@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
@@ -29,3 +30,9 @@ def get_session() -> Iterator[Session]:
     """FastAPI dependency yielding a session that is closed after the request."""
     with Session(get_engine()) as session:
         yield session
+
+
+def violates_constraint(error: IntegrityError, constraint_name: str) -> bool:
+    """Whether a failed write broke the named database constraint."""
+    diagnostics = getattr(error.orig, "diag", None)
+    return getattr(diagnostics, "constraint_name", None) == constraint_name

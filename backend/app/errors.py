@@ -49,6 +49,11 @@ class StartTimeNotInFuture(AppError):
     code = "START_TIME_NOT_IN_FUTURE"
 
 
+class EventCodeTaken(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "EVENT_CODE_TAKEN"
+
+
 def error_response(
     status_code: int,
     code: str,

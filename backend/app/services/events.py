@@ -2,19 +2,33 @@
 
 from datetime import datetime
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.errors import StartTimeNotInFuture
+from app.db import violates_constraint
+from app.errors import EventCodeTaken, StartTimeNotInFuture
 from app.models import Event
 from app.schemas import EventCreate
 
+EVENT_CODE_CONSTRAINT = "uq_events_code"
+
 
 def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
-    """Add an event with every seat available. It must start after `now`."""
+    """Add an event with every seat available. It must start after `now`.
+
+    Code uniqueness is enforced by the database's unique constraint, which
+    also covers soft-deleted events, so their codes stay reserved.
+    """
     if data.starts_at <= now:
         raise StartTimeNotInFuture("An event must start in the future")
     event = Event(**data.model_dump(), available_seats=data.total_seats)
     session.add(event)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        if violates_constraint(error, EVENT_CODE_CONSTRAINT):
+            raise EventCodeTaken(f"Event code {data.code} is already in use") from None
+        raise
     session.refresh(event)
     return event
