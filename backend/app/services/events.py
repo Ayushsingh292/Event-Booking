@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, time, timedelta, timezone
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -14,7 +14,13 @@ from app.errors import (
     EventNotFound,
     StartTimeNotInFuture,
 )
-from app.models import Event
+from app.models import (
+    BOOKING_CANCELLED,
+    BOOKING_CONFIRMED,
+    CANCELLED_WITH_EVENT,
+    Booking,
+    Event,
+)
 from app.schemas import EventCreate, EventSearch, EventUpdate
 
 EVENT_CODE_CONSTRAINT = "uq_events_code"
@@ -80,12 +86,24 @@ def update_event(
 
 
 def delete_event(session: Session, event_id: uuid.UUID, now: datetime) -> None:
-    """Soft-delete an event that has not started. The row is kept, so its
-    code stays reserved and its bookings keep pointing at it."""
+    """Soft-delete an event that has not started, cancelling its confirmed
+    bookings in the same transaction. Seats are not restored: the event is gone.
+
+    The row is kept, so its code stays reserved and bookings keep pointing at
+    it. The row lock taken here makes a simultaneous booking wait, then fail
+    because the event is deleted, so no booking can slip in afterwards.
+    """
     event = _get_live_event_for_update(session, event_id)
     if event.starts_at <= now:
         raise EventAlreadyStarted("An event that has started cannot be deleted")
     event.deleted_at = now
+    session.execute(
+        update(Booking)
+        .where(Booking.event_id == event_id, Booking.status == BOOKING_CONFIRMED)
+        .values(
+            status=BOOKING_CANCELLED, cancellation_reason=CANCELLED_WITH_EVENT, cancelled_at=now
+        )
+    )
     session.commit()
 
 
