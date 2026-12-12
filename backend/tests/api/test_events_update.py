@@ -180,3 +180,45 @@ def test_a_rejected_update_changes_nothing(client, admin_headers, event, changes
     stored = db_session.get(Event, event.id)
     assert stored.code == "ROCK-2027"
     assert stored.starts_at == now + timedelta(days=7)
+
+
+# Conflicts
+
+
+@pytest.mark.parametrize("started", [timedelta(0), timedelta(hours=2)])
+def test_an_event_that_has_started_cannot_be_edited(
+    client, admin_headers, create_event, changes, now, started, db_session
+):
+    running = create_event(code="RUNNING", starts_at=now - started)
+
+    response = client.put(event_url(running.id), json=changes, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_ALREADY_STARTED"
+    db_session.expire_all()
+    assert db_session.get(Event, running.id).code == "RUNNING"
+
+
+@pytest.mark.parametrize("taken", ["OTHER-1", "other-1", "  Other-1 "])
+def test_the_code_cannot_change_to_another_events_code(
+    client, admin_headers, create_event, event, changes, taken, db_session
+):
+    create_event(code="OTHER-1")
+    changes["code"] = taken
+
+    response = client.put(event_url(event.id), json=changes, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_CODE_TAKEN"
+    db_session.expire_all()
+    assert db_session.get(Event, event.id).code == "ROCK-2027"
+
+
+def test_a_deleted_events_code_stays_reserved(client, admin_headers, create_event, event, changes):
+    create_event(code="RETIRED", deleted=True)
+    changes["code"] = "RETIRED"
+
+    response = client.put(event_url(event.id), json=changes, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_CODE_TAKEN"
