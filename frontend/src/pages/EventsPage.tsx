@@ -1,51 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
-import { errorMessage } from "../api";
-import { useAuth } from "../auth";
 import EventCard from "../components/EventCard";
+import { FormAlert } from "../components/FormParts";
 import SearchForm, { type SearchFilters } from "../components/SearchForm";
 import type { EventPage } from "../types";
+import { useApiData } from "../useApiData";
 
 const PAGE_SIZE = 12;
 
 export default function EventsPage() {
-  const { request } = useAuth();
   const [filters, setFilters] = useState<SearchFilters>({});
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<EventPage | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [reloads, setReloads] = useState(0);
-
-  const reload = useCallback(() => setReloads((count) => count + 1), []);
   const searching = Object.keys(filters).length > 0;
+
+  const params = new URLSearchParams({
+    ...filters,
+    page: String(page),
+    page_size: String(PAGE_SIZE),
+  });
+  const path = `${searching ? "/events/search" : "/events"}?${params}`;
+  const { data, error: loadError, reload } = useApiData<EventPage>(path);
 
   function search(next: SearchFilters) {
     setFilters(next);
     setPage(1);
   }
-
-  useEffect(() => {
-    let current = true;
-    const params = new URLSearchParams({
-      ...filters,
-      page: String(page),
-      page_size: String(PAGE_SIZE),
-    });
-    const path = Object.keys(filters).length > 0 ? "/events/search" : "/events";
-    request<EventPage>(`${path}?${params}`)
-      .then((result) => {
-        if (!current) return;
-        setData(result);
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (current) setLoadError(errorMessage(error));
-      });
-    // Ignore a response that arrives after a newer request was made.
-    return () => {
-      current = false;
-    };
-  }, [filters, page, reloads, request]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
 
@@ -58,11 +37,9 @@ export default function EventsPage() {
 
       <SearchForm onSearch={search} />
 
-      {loadError && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {loadError}
-        </p>
-      )}
+      <div className="mb-4 empty:hidden">
+        <FormAlert>{loadError}</FormAlert>
+      </div>
 
       {!data && !loadError && <p className="text-slate-600">Loading events…</p>}
 

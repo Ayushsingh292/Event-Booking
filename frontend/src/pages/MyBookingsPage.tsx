@@ -1,48 +1,32 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { FormAlert } from "../components/FormParts";
 import { formatDateTime, formatPrice, hasStarted, plural } from "../format";
 import type { Booking } from "../types";
+import { useApiData } from "../useApiData";
 
 export default function MyBookingsPage() {
-  const { request } = useAuth();
-  const [bookings, setBookings] = useState<Booking[] | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [reloads, setReloads] = useState(0);
-
-  const reload = useCallback(() => setReloads((count) => count + 1), []);
-
-  useEffect(() => {
-    let current = true;
-    request<Booking[]>("/bookings/me")
-      .then((result) => {
-        if (!current) return;
-        setBookings(result);
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (current) setLoadError(errorMessage(error));
-      });
-    return () => {
-      current = false;
-    };
-  }, [reloads, request]);
+  const {
+    data: bookings,
+    setData,
+    error: loadError,
+    reload,
+  } = useApiData<Booking[]>("/bookings/me");
 
   function replace(updated: Booking) {
-    setBookings((list) => list?.map((item) => (item.id === updated.id ? updated : item)) ?? null);
+    setData((list) => list?.map((item) => (item.id === updated.id ? updated : item)) ?? null);
   }
 
   return (
     <section>
       <h1 className="mb-6 text-2xl font-semibold">My bookings</h1>
 
-      {loadError && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-          {loadError}
-        </p>
-      )}
+      <div className="mb-4 empty:hidden">
+        <FormAlert>{loadError}</FormAlert>
+      </div>
 
       {!bookings && !loadError && <p className="text-slate-600">Loading your bookings…</p>}
 
