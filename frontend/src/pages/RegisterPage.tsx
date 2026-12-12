@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router";
 
 import { ApiError, errorMessage } from "../api";
 import { useAuth } from "../auth";
+import { FormAlert, SubmitButton } from "../components/FormParts";
 import TextField from "../components/TextField";
 
 type FieldErrors = { email?: string; password?: string };
@@ -63,11 +64,7 @@ export default function RegisterPage() {
     <div className="mx-auto max-w-sm">
       <h1 className="mb-6 text-2xl font-semibold">Create an account</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {serverError && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {serverError}
-          </p>
-        )}
+        <FormAlert>{serverError}</FormAlert>
         <TextField
           label="Email"
           type="email"
@@ -84,13 +81,9 @@ export default function RegisterPage() {
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrors.password}
         />
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-md bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitting ? "Creating account…" : "Create account"}
-        </button>
+        <SubmitButton submitting={submitting} busyLabel="Creating account…">
+          Create account
+        </SubmitButton>
       </form>
       <p className="mt-4 text-sm text-slate-600">
         Already registered?{" "}

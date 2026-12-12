@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router";
 
 import { errorMessage } from "../api";
 import { useAuth, type FromState } from "../auth";
+import { FormAlert, SubmitButton } from "../components/FormParts";
 import TextField from "../components/TextField";
 
 type FieldErrors = { email?: string; password?: string };
@@ -43,11 +44,7 @@ export default function LoginPage() {
     <div className="mx-auto max-w-sm">
       <h1 className="mb-6 text-2xl font-semibold">Log in</h1>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {serverError && (
-          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
-            {serverError}
-          </p>
-        )}
+        <FormAlert>{serverError}</FormAlert>
         <TextField
           label="Email"
           type="email"
@@ -64,13 +61,9 @@ export default function LoginPage() {
           onChange={(event) => setPassword(event.target.value)}
           error={fieldErrors.password}
         />
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-md bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitting ? "Logging in…" : "Log in"}
-        </button>
+        <SubmitButton submitting={submitting} busyLabel="Logging in…">
+          Log in
+        </SubmitButton>
       </form>
       <p className="mt-4 text-sm text-slate-600">
         New here?{" "}
