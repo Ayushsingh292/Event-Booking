@@ -1,20 +1,31 @@
 """Pydantic request and response models for the HTTP API."""
 
+import re
 import uuid
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# A deliberately simple shape check: something@something.tld with no spaces.
+# Deliverability is out of scope, so no extra validation library is needed.
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+PASSWORD_MIN_LENGTH = 8
+PASSWORD_MAX_LENGTH = 128
 
 
 class RegisterRequest(BaseModel):
     """Registration input. Unknown fields such as `role` are ignored."""
 
     email: str
-    password: str
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
     @field_validator("email")
     @classmethod
     def normalise_email(cls, email: str) -> str:
-        return email.strip().lower()
+        email = email.strip().lower()
+        if not EMAIL_PATTERN.match(email):
+            raise ValueError("Enter a valid email address")
+        return email
 
 
 class UserOut(BaseModel):

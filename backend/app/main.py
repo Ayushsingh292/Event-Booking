@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from app.api import auth, health
+from app.errors import register_error_handlers
 
 API_PREFIX = "/api"
 
@@ -14,6 +15,7 @@ def create_app() -> FastAPI:
     fresh instance with their own dependency overrides.
     """
     app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
+    register_error_handlers(app)
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(auth.router, prefix=API_PREFIX)
     return app
