@@ -98,3 +98,26 @@ def test_seats_are_required(client, admin_headers, event):
 
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["field"] == "seats"
+
+
+# Capacity limit (1,000,000 seats, the same limit as creation)
+
+
+def test_seats_can_be_added_up_to_the_limit_exactly(client, admin_headers, create_event):
+    big = create_event(total_seats=999_990, available_seats=5)
+
+    response = client.post(add_seats_url(big.id), json={"seats": 10}, headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.json()["total_seats"] == 1_000_000
+
+
+def test_seats_beyond_the_limit_are_refused(client, admin_headers, create_event, db_session):
+    big = create_event(total_seats=999_990, available_seats=5)
+
+    response = client.post(add_seats_url(big.id), json={"seats": 11}, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "SEAT_LIMIT_EXCEEDED"
+    db_session.expire_all()
+    assert db_session.get(Event, big.id).total_seats == 999_990
