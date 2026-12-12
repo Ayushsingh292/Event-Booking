@@ -54,6 +54,11 @@ class EventCodeTaken(AppError):
     code = "EVENT_CODE_TAKEN"
 
 
+class EventNotFound(AppError):
+    status_code = status.HTTP_404_NOT_FOUND
+    code = "EVENT_NOT_FOUND"
+
+
 def error_response(
     status_code: int,
     code: str,

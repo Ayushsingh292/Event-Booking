@@ -1,5 +1,6 @@
 """Event endpoints."""
 
+import uuid
 from datetime import datetime
 from typing import Annotated
 
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_now, require_admin
 from app.db import get_session
 from app.models import User
-from app.schemas import EventCreate, EventOut, EventPage, EventSearch
+from app.schemas import EventCreate, EventOut, EventPage, EventSearch, EventUpdate
 from app.services import events as event_service
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -68,3 +69,14 @@ def create_event(
 ) -> EventOut:
     """Add a new event (admin only)."""
     return EventOut.model_validate(event_service.create_event(session, payload, now))
+
+
+@router.put("/{event_id}")
+def update_event(
+    event_id: uuid.UUID,
+    payload: EventUpdate,
+    session: Session = Depends(get_session),
+    _admin: User = Depends(require_admin),
+) -> EventOut:
+    """Replace an event's details (admin only). Seats cannot be changed here."""
+    return EventOut.model_validate(event_service.update_event(session, event_id, payload))

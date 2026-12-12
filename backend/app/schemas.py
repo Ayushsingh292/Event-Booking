@@ -100,6 +100,18 @@ class EventCreate(BaseModel):
     total_seats: SeatCount
 
 
+
+class EventUpdate(BaseModel):
+    """A full replacement of an event's editable details. Seats are not here:
+    they change only through add-seats, bookings and cancellations."""
+
+    code: EventCode
+    name: EventText
+    venue: EventText
+    category: EventCategory
+    starts_at: AwareDatetime
+    price_paise: PricePaise
+
 class EventOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

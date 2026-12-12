@@ -1,5 +1,6 @@
 """Event management rules."""
 
+import uuid
 from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import Select, func, select
@@ -7,9 +8,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import violates_constraint
-from app.errors import EventCodeTaken, StartTimeNotInFuture
+from app.errors import EventCodeTaken, EventNotFound, StartTimeNotInFuture
 from app.models import Event
-from app.schemas import EventCreate, EventSearch
+from app.schemas import EventCreate, EventSearch, EventUpdate
 
 EVENT_CODE_CONSTRAINT = "uq_events_code"
 
@@ -38,6 +39,27 @@ def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
     return event
 
 
+
+
+def _get_live_event_for_update(session: Session, event_id: uuid.UUID) -> Event:
+    """The event, row-locked until commit so concurrent changes queue up.
+
+    A soft-deleted event is treated as missing.
+    """
+    event = session.get(Event, event_id, with_for_update=True)
+    if event is None or event.deleted_at is not None:
+        raise EventNotFound("Event not found")
+    return event
+
+
+def update_event(session: Session, event_id: uuid.UUID, data: EventUpdate) -> Event:
+    """Replace an event's editable details. Seat counts are never touched."""
+    event = _get_live_event_for_update(session, event_id)
+    for field, value in data.model_dump().items():
+        setattr(event, field, value)
+    session.commit()
+    session.refresh(event)
+    return event
 
 def _contains(term: str) -> str:
     """An ILIKE pattern matching `term` anywhere, with its wildcards taken literally."""
