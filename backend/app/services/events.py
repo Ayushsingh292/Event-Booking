@@ -52,9 +52,14 @@ def _get_live_event_for_update(session: Session, event_id: uuid.UUID) -> Event:
     return event
 
 
-def update_event(session: Session, event_id: uuid.UUID, data: EventUpdate) -> Event:
-    """Replace an event's editable details. Seat counts are never touched."""
+def update_event(
+    session: Session, event_id: uuid.UUID, data: EventUpdate, now: datetime
+) -> Event:
+    """Replace an event's editable details. Seat counts are never touched,
+    and the start time must stay in the future."""
     event = _get_live_event_for_update(session, event_id)
+    if data.starts_at <= now:
+        raise StartTimeNotInFuture("An event must start in the future")
     for field, value in data.model_dump().items():
         setattr(event, field, value)
     session.commit()

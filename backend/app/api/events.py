@@ -76,7 +76,8 @@ def update_event(
     event_id: uuid.UUID,
     payload: EventUpdate,
     session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
     _admin: User = Depends(require_admin),
 ) -> EventOut:
     """Replace an event's details (admin only). Seats cannot be changed here."""
-    return EventOut.model_validate(event_service.update_event(session, event_id, payload))
+    return EventOut.model_validate(event_service.update_event(session, event_id, payload, now))

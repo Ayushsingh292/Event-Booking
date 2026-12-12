@@ -103,7 +103,10 @@ class EventCreate(BaseModel):
 
 class EventUpdate(BaseModel):
     """A full replacement of an event's editable details. Seats are not here:
-    they change only through add-seats, bookings and cancellations."""
+    they change only through add-seats, bookings and cancellations. Unknown
+    fields are rejected so a seat change is never silently ignored."""
+
+    model_config = ConfigDict(extra="forbid")
 
     code: EventCode
     name: EventText
