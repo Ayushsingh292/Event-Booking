@@ -147,6 +147,29 @@ rather than using `NOW()`, so tests can control time.
 On the frontend, the Book button is disabled while a request is in flight.
 Idempotency keys are out of scope.
 
+## API
+
+All paths are under `/api`. "User" means any logged-in user, admins included.
+
+| Method and path | Who | Success | Notes |
+| --- | --- | --- | --- |
+| `GET /health` | anyone | 200 | |
+| `POST /auth/register` | anyone | 201 | returns a token; always creates a `user` |
+| `POST /auth/login` | anyone | 200 | returns a token |
+| `GET /events` | user | 200 | upcoming events, paginated |
+| `GET /events/search` | user | 200 | filters as above, paginated |
+| `POST /events` | admin | 201 | |
+| `PUT /events/{id}` | admin | 200 | editable details only; seat fields are rejected |
+| `DELETE /events/{id}` | admin | 204 | soft delete; cancels confirmed bookings |
+| `POST /events/{id}/add-seats` | admin | 200 | body `{"seats": n}`; total capped at 1,000,000 |
+| `POST /events/{id}/bookings` | user | 201 | body `{"tickets": n}` |
+| `GET /bookings/me` | user | 200 | list, newest first, cancelled included |
+| `POST /bookings/{id}/cancel` | owner | 200 | |
+
+Booking responses include a summary of the event (`id`, `code`, `name`,
+`venue`, `starts_at`). The UI shows Cancel when a booking is `confirmed` and its
+event's `starts_at` is in the future. All times are returned in UTC.
+
 ## Errors
 
 Every error uses the same body:
