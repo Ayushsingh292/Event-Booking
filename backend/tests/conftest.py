@@ -14,7 +14,7 @@ LOCAL_TEST_DATABASE_URL = (
 )
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or LOCAL_TEST_DATABASE_URL
 os.environ.pop("DIRECT_DATABASE_URL", None)
-os.environ["JWT_SECRET"] = "test-secret"
+os.environ["JWT_SECRET"] = "test-secret-at-least-32-bytes-long-for-hs256"
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import auth, health
 
 API_PREFIX = "/api"
 
@@ -15,6 +15,7 @@ def create_app() -> FastAPI:
     """
     app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
     app.include_router(health.router, prefix=API_PREFIX)
+    app.include_router(auth.router, prefix=API_PREFIX)
     return app
 
 

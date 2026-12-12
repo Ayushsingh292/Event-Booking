@@ -1,5 +1,7 @@
 """POST /api/auth/register: creating an account and receiving a token."""
 
+import os
+
 import jwt
 from argon2 import PasswordHasher
 from sqlalchemy import select
@@ -53,6 +55,6 @@ def test_register_normalises_email_to_trimmed_lowercase(client):
 def test_register_token_identifies_the_user_and_expires_after_one_hour(client):
     body = register(client).json()
 
-    claims = jwt.decode(body["access_token"], "test-secret", algorithms=["HS256"])
+    claims = jwt.decode(body["access_token"], os.environ["JWT_SECRET"], algorithms=["HS256"])
     assert claims["sub"] == body["user"]["id"]
     assert claims["exp"] - claims["iat"] == 60 * 60
