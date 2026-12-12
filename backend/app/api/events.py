@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_now, require_admin
 from app.db import get_session
 from app.models import User
-from app.schemas import EventCreate, EventOut, EventPage, EventSearch, EventUpdate
+from app.schemas import AddSeats, EventCreate, EventOut, EventPage, EventSearch, EventUpdate
 from app.services import events as event_service
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -93,3 +93,17 @@ def delete_event(
     """Cancel an event that has not started (admin only)."""
     event_service.delete_event(session, event_id, now)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{event_id}/add-seats")
+def add_seats(
+    event_id: uuid.UUID,
+    payload: AddSeats,
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+    _admin: User = Depends(require_admin),
+) -> EventOut:
+    """Add seats to an event that has not started (admin only)."""
+    return EventOut.model_validate(
+        event_service.add_seats(session, event_id, payload.seats, now)
+    )

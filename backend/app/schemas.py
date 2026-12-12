@@ -115,6 +115,10 @@ class EventUpdate(BaseModel):
     starts_at: AwareDatetime
     price_paise: PricePaise
 
+
+class AddSeats(BaseModel):
+    seats: SeatCount
+
 class EventOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -106,6 +106,16 @@ def delete_event(session: Session, event_id: uuid.UUID, now: datetime) -> None:
     session.commit()
 
 
+def add_seats(session: Session, event_id: uuid.UUID, seats: int, now: datetime) -> Event:
+    """Grow an event's capacity: total and available seats rise together."""
+    event = _get_changeable_event(session, event_id, now)
+    event.total_seats += seats
+    event.available_seats += seats
+    session.commit()
+    session.refresh(event)
+    return event
+
+
 def _contains(term: str) -> str:
     """An ILIKE pattern matching `term` anywhere, with its wildcards taken literally."""
     escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
