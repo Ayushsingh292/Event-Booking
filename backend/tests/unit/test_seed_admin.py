@@ -77,3 +77,12 @@ def test_the_command_fails_clearly_when_a_variable_is_missing(capsys, missing):
 
     assert exit_code == 1
     assert missing in capsys.readouterr().err
+
+
+def test_the_command_reports_invalid_credentials_field_by_field(capsys):
+    exit_code = seed_admin.main({"ADMIN_EMAIL": EMAIL, "ADMIN_PASSWORD": "short"})
+
+    assert exit_code == 1
+    error_output = capsys.readouterr().err
+    assert "password: " in error_output
+    assert "RegisterRequest" not in error_output
