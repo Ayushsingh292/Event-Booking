@@ -46,3 +46,18 @@ def create_access_token(user_id: uuid.UUID) -> str:
         "exp": issued_at + timedelta(minutes=settings.access_token_minutes),
     }
     return jwt.encode(claims, settings.jwt_secret, algorithm=JWT_ALGORITHM)
+
+
+def decode_access_token(token: str) -> uuid.UUID | None:
+    """Return the user id from a valid token, or None if it is malformed,
+    forged, expired, or missing its claims."""
+    try:
+        claims = jwt.decode(
+            token,
+            get_settings().jwt_secret,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["sub", "exp"]},
+        )
+        return uuid.UUID(claims["sub"])
+    except (jwt.PyJWTError, ValueError):
+        return None
