@@ -1,0 +1,3 @@
+export default function MyBookingsPage() {
+  return <h1 className="text-2xl font-semibold">My bookings</h1>;
+}

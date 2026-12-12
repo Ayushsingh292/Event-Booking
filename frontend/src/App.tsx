@@ -1,7 +1,28 @@
+import { Navigate, Route, Routes } from "react-router";
+
+import { AuthProvider, RequireAdmin, RequireAuth } from "./auth";
+import Layout from "./components/Layout";
+import AdminPage from "./pages/AdminPage";
+import EventsPage from "./pages/EventsPage";
+import LoginPage from "./pages/LoginPage";
+import MyBookingsPage from "./pages/MyBookingsPage";
+
 export default function App() {
   return (
-    <main className="mx-auto max-w-5xl p-6">
-      <h1 className="text-2xl font-semibold">Event Booking</h1>
-    </main>
+    <AuthProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="login" element={<LoginPage />} />
+          <Route element={<RequireAuth />}>
+            <Route index element={<EventsPage />} />
+            <Route path="bookings" element={<MyBookingsPage />} />
+            <Route element={<RequireAdmin />}>
+              <Route path="admin" element={<AdminPage />} />
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </AuthProvider>
   );
 }
