@@ -2,6 +2,8 @@
 
 from datetime import timedelta
 
+import pytest
+
 EVENTS_URL = "/api/events"
 
 
@@ -104,3 +106,89 @@ def test_sold_out_events_are_still_listed(client, user_headers, create_event):
 
     assert codes(response) == ["SOLD-OUT"]
     assert response.json()["items"][0]["available_seats"] == 0
+
+
+# Pagination
+
+
+def test_pages_split_the_list_and_keep_the_total(client, user_headers, create_event):
+    for number in range(1, 6):
+        create_event(code=f"E{number}")
+
+    pages = [
+        client.get(EVENTS_URL, params={"page": page, "page_size": 2}, headers=user_headers).json()
+        for page in (1, 2, 3)
+    ]
+
+    assert [[event["code"] for event in page["items"]] for page in pages] == [
+        ["E1", "E2"],
+        ["E3", "E4"],
+        ["E5"],
+    ]
+    assert [(page["page"], page["page_size"], page["total"]) for page in pages] == [
+        (1, 2, 5),
+        (2, 2, 5),
+        (3, 2, 5),
+    ]
+
+
+def test_a_page_past_the_end_is_empty(client, user_headers, create_event):
+    create_event()
+
+    response = client.get(EVENTS_URL, params={"page": 2}, headers=user_headers)
+
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "total": 1, "page": 2, "page_size": 20}
+
+
+def test_the_default_page_holds_twenty_events(client, user_headers, create_event):
+    for _ in range(21):
+        create_event()
+
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert len(response.json()["items"]) == 20
+    assert response.json()["total"] == 21
+
+
+def test_page_size_can_be_one_hundred(client, user_headers):
+    response = client.get(EVENTS_URL, params={"page_size": 100}, headers=user_headers)
+
+    assert response.status_code == 200
+    assert response.json()["page_size"] == 100
+
+
+def test_events_starting_together_are_not_repeated_across_pages(
+    client, user_headers, create_event, now
+):
+    same_time = now + timedelta(days=1)
+    created = {create_event(starts_at=same_time).code for _ in range(4)}
+
+    seen = []
+    for page in (1, 2, 3, 4):
+        response = client.get(
+            EVENTS_URL, params={"page": page, "page_size": 1}, headers=user_headers
+        )
+        seen += codes(response)
+
+    assert sorted(seen) == sorted(created)
+
+
+@pytest.mark.parametrize(
+    ("params", "field"),
+    [
+        ({"page": 0}, "page"),
+        ({"page": -1}, "page"),
+        ({"page": "two"}, "page"),
+        ({"page_size": 0}, "page_size"),
+        ({"page_size": 101}, "page_size"),
+        ({"page_size": "many"}, "page_size"),
+    ],
+)
+def test_invalid_pagination_is_rejected(client, user_headers, params, field):
+    response = client.get(EVENTS_URL, params=params, headers=user_headers)
+
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert [detail["field"] for detail in error["details"]] == [field]
