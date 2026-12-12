@@ -1,8 +1,9 @@
 """Event endpoints."""
 
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_now, require_admin
@@ -14,16 +15,19 @@ from app.services import events as event_service
 router = APIRouter(prefix="/events", tags=["events"])
 
 DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+MAX_PAGE = 100_000  # keeps the OFFSET well inside PostgreSQL's bigint range
 
 
 @router.get("")
 def list_events(
+    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     session: Session = Depends(get_session),
     now: datetime = Depends(get_now),
     _user: User = Depends(get_current_user),
 ) -> EventPage:
     """Upcoming events, soonest first (any logged-in user)."""
-    page, page_size = 1, DEFAULT_PAGE_SIZE
     events, total = event_service.list_upcoming_events(session, now, page, page_size)
     return EventPage(
         items=[EventOut.model_validate(event) for event in events],
