@@ -149,7 +149,11 @@ def create_booking(db_session: Session) -> Callable[..., Booking]:
     e.g. create_booking(user, event, tickets=2, cancelled_reason="user")."""
 
     def _create_booking(
-        user: User, event: Event, tickets: int = 2, cancelled_reason: str | None = None
+        user: User,
+        event: Event,
+        tickets: int = 2,
+        cancelled_reason: str | None = None,
+        created_at: datetime | None = None,
     ) -> Booking:
         booking = Booking(
             user_id=user.id,
@@ -157,6 +161,7 @@ def create_booking(db_session: Session) -> Callable[..., Booking]:
             tickets=tickets,
             unit_price_paise=event.price_paise,
             total_price_paise=tickets * event.price_paise,
+            created_at=created_at or NOW - timedelta(days=2),
         )
         if cancelled_reason:
             booking.status = BOOKING_CANCELLED
