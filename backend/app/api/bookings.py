@@ -15,6 +15,18 @@ from app.services import bookings as booking_service
 router = APIRouter(tags=["bookings"])
 
 
+@router.get("/bookings/me")
+def my_bookings(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[BookingOut]:
+    """The logged-in user's bookings, newest first."""
+    return [
+        BookingOut.model_validate(booking)
+        for booking in booking_service.list_user_bookings(session, user)
+    ]
+
+
 @router.post("/events/{event_id}/bookings", status_code=status.HTTP_201_CREATED)
 def book_tickets(
     event_id: uuid.UUID,

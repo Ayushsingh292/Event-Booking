@@ -5,8 +5,8 @@ import uuid
 from datetime import datetime
 from typing import NoReturn
 
-from sqlalchemy import update
-from sqlalchemy.orm import Session
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, joinedload
 
 from app.errors import EventAlreadyStarted, EventNotFound, NotEnoughSeats
 from app.models import Booking, Event, User
@@ -58,3 +58,15 @@ def _explain_refusal(session: Session, event_id: uuid.UUID, now: datetime) -> No
         raise EventAlreadyStarted("An event that has started cannot be booked")
     seats = event.available_seats
     raise NotEnoughSeats(f"Only {seats} seat{'' if seats == 1 else 's'} left")
+
+
+def list_user_bookings(session: Session, user: User) -> list[Booking]:
+    """Every booking the user has made, cancelled ones included, newest first."""
+    return list(
+        session.scalars(
+            select(Booking)
+            .where(Booking.user_id == user.id)
+            .options(joinedload(Booking.event))
+            .order_by(Booking.created_at.desc(), Booking.id.desc())
+        )
+    )
