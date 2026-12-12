@@ -25,6 +25,14 @@ def load_env_file(path: Path = ENV_FILE) -> None:
         os.environ.setdefault(key.strip(), value.strip())
 
 
+def sqlalchemy_url(url: str) -> str:
+    """Point plain Postgres URLs (as hosted providers give them) at psycopg 3."""
+    for scheme in ("postgres://", "postgresql://"):
+        if url.startswith(scheme):
+            return "postgresql+psycopg://" + url.removeprefix(scheme)
+    return url
+
+
 def _require(name: str) -> str:
     value = os.environ.get(name)
     if not value:
@@ -43,7 +51,7 @@ class Settings:
 def get_settings() -> Settings:
     load_env_file()
     return Settings(
-        database_url=_require("DATABASE_URL"),
+        database_url=sqlalchemy_url(_require("DATABASE_URL")),
         jwt_secret=_require("JWT_SECRET"),
     )
 
@@ -51,4 +59,4 @@ def get_settings() -> Settings:
 def migration_database_url() -> str:
     """URL for migrations: the direct (unpooled) connection when one is configured."""
     load_env_file()
-    return os.environ.get("DIRECT_DATABASE_URL") or _require("DATABASE_URL")
+    return sqlalchemy_url(os.environ.get("DIRECT_DATABASE_URL") or _require("DATABASE_URL"))
