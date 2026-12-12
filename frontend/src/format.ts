@@ -40,3 +40,15 @@ export function seatsLeft(count: number): string {
 export function hasStarted(iso: string, now = Date.now()): boolean {
   return new Date(iso).getTime() <= now;
 }
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+/** A UTC ISO time as the "YYYY-MM-DDTHH:mm" value of a datetime-local input, in IST. */
+export function toIstInput(iso: string): string {
+  return new Date(new Date(iso).getTime() + IST_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** A datetime-local input value read as IST, with an explicit offset for the API. */
+export function fromIstInput(value: string): string {
+  return `${value}:00+05:30`;
+}
