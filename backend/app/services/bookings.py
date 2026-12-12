@@ -8,7 +8,13 @@ from typing import NoReturn
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.errors import BookingNotFound, EventAlreadyStarted, EventNotFound, NotEnoughSeats
+from app.errors import (
+    BookingAlreadyCancelled,
+    BookingNotFound,
+    EventAlreadyStarted,
+    EventNotFound,
+    NotEnoughSeats,
+)
 from app.models import (
     BOOKING_CANCELLED,
     BOOKING_CONFIRMED,
@@ -93,13 +99,16 @@ def cancel_booking(
             Booking.id == booking_id,
             Booking.user_id == user.id,
             Booking.status == BOOKING_CONFIRMED,
+            # A deleted event's bookings are already cancelled, so only the
+            # start time needs checking here.
+            Booking.event_id.in_(select(Event.id).where(Event.starts_at > now)),
         )
         .values(status=BOOKING_CANCELLED, cancellation_reason=CANCELLED_BY_USER, cancelled_at=now)
         .returning(Booking.event_id, Booking.tickets)
     ).one_or_none()
     if cancelled is None:
         session.rollback()
-        raise BookingNotFound("Booking not found")
+        _explain_cancel_refusal(session, user, booking_id)
     session.execute(
         update(Event)
         .where(Event.id == cancelled.event_id)
@@ -109,3 +118,16 @@ def cancel_booking(
     booking = session.get(Booking, booking_id)
     session.refresh(booking)
     return booking
+
+
+def _explain_cancel_refusal(session: Session, user: User, booking_id: uuid.UUID) -> NoReturn:
+    """The cancelling UPDATE matched nothing: work out which condition failed.
+
+    Someone else's booking is reported as missing, so its existence is not revealed.
+    """
+    booking = session.get(Booking, booking_id)
+    if booking is None or booking.user_id != user.id:
+        raise BookingNotFound("Booking not found")
+    if booking.status == BOOKING_CANCELLED:
+        raise BookingAlreadyCancelled("This booking is already cancelled")
+    raise EventAlreadyStarted("A booking cannot be cancelled once its event has started")

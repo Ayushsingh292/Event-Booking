@@ -79,6 +79,11 @@ class BookingNotFound(AppError):
     code = "BOOKING_NOT_FOUND"
 
 
+class BookingAlreadyCancelled(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "BOOKING_ALREADY_CANCELLED"
+
+
 def error_response(
     status_code: int,
     code: str,
