@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.db import violates_constraint
 from app.errors import EventCodeTaken, StartTimeNotInFuture
 from app.models import Event
-from app.schemas import EventCreate
+from app.schemas import EventCreate, EventSearch
 
 EVENT_CODE_CONSTRAINT = "uq_events_code"
 
@@ -35,19 +35,34 @@ def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
     return event
 
 
-def _upcoming_events(now: datetime) -> Select[tuple[Event]]:
-    """Events users can still book: not deleted and not yet started."""
-    return select(Event).where(Event.deleted_at.is_(None), Event.starts_at > now)
+
+def _contains(term: str) -> str:
+    """An ILIKE pattern matching `term` anywhere, with its wildcards taken literally."""
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
-def list_upcoming_events(
-    session: Session, now: datetime, page: int, page_size: int
+def _matching_events(now: datetime, filters: EventSearch) -> Select[tuple[Event]]:
+    """The one query behind both the event list and search.
+
+    Deleted events never match. Events that have already started are hidden.
+    """
+    query = select(Event).where(Event.deleted_at.is_(None), Event.starts_at > now)
+    if filters.name:
+        query = query.where(Event.name.ilike(_contains(filters.name), escape="\\"))
+    if filters.venue:
+        query = query.where(Event.venue.ilike(_contains(filters.venue), escape="\\"))
+    return query
+
+
+def search_events(
+    session: Session, now: datetime, filters: EventSearch, page: int, page_size: int
 ) -> tuple[list[Event], int]:
-    """One page of upcoming events, soonest first, plus the total count.
+    """One page of matching events, soonest first, plus the total count.
 
     Ordering ends with the id so pages are stable when start times tie.
     """
-    query = _upcoming_events(now)
+    query = _matching_events(now, filters)
     total = session.scalar(select(func.count()).select_from(query.subquery()))
     events = session.scalars(
         query.order_by(Event.starts_at, Event.id)

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_now, require_admin
 from app.db import get_session
 from app.models import User
-from app.schemas import EventCreate, EventOut, EventPage
+from app.schemas import EventCreate, EventOut, EventPage, EventSearch
 from app.services import events as event_service
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -18,23 +18,45 @@ DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 MAX_PAGE = 100_000  # keeps the OFFSET well inside PostgreSQL's bigint range
 
+PageNumber = Annotated[int, Query(ge=1, le=MAX_PAGE)]
+PageSize = Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)]
 
-@router.get("")
-def list_events(
-    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
-    session: Session = Depends(get_session),
-    now: datetime = Depends(get_now),
-    _user: User = Depends(get_current_user),
+
+def _event_page(
+    session: Session, now: datetime, filters: EventSearch, page: int, page_size: int
 ) -> EventPage:
-    """Upcoming events, soonest first (any logged-in user)."""
-    events, total = event_service.list_upcoming_events(session, now, page, page_size)
+    events, total = event_service.search_events(session, now, filters, page, page_size)
     return EventPage(
         items=[EventOut.model_validate(event) for event in events],
         total=total,
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("")
+def list_events(
+    page: PageNumber = 1,
+    page_size: PageSize = DEFAULT_PAGE_SIZE,
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+    _user: User = Depends(get_current_user),
+) -> EventPage:
+    """Upcoming events, soonest first (any logged-in user)."""
+    return _event_page(session, now, EventSearch(), page, page_size)
+
+
+@router.get("/search")
+def search_events(
+    filters: Annotated[EventSearch, Query()],
+    page: PageNumber = 1,
+    page_size: PageSize = DEFAULT_PAGE_SIZE,
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+    _user: User = Depends(get_current_user),
+) -> EventPage:
+    """Events matching every filter given, soonest first (any logged-in user)."""
+    return _event_page(session, now, filters, page, page_size)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

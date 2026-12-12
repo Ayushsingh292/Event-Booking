@@ -122,3 +122,20 @@ class EventPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+def _blank_to_none(text: str) -> str | None:
+    return text or None
+
+
+# A search term is trimmed; a blank term means "no filter".
+SearchText = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=200), AfterValidator(_blank_to_none)
+]
+
+
+class EventSearch(BaseModel):
+    """Optional search filters; every one given must match."""
+
+    name: SearchText | None = None
+    venue: SearchText | None = None
