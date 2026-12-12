@@ -74,6 +74,11 @@ class NotEnoughSeats(AppError):
     code = "NOT_ENOUGH_SEATS"
 
 
+class BookingNotFound(AppError):
+    status_code = status.HTTP_404_NOT_FOUND
+    code = "BOOKING_NOT_FOUND"
+
+
 def error_response(
     status_code: int,
     code: str,

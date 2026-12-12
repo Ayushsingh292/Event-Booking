@@ -38,3 +38,16 @@ def book_tickets(
     """Book tickets for an upcoming event (any logged-in user)."""
     booking = booking_service.book_tickets(session, user, event_id, payload.tickets, now)
     return BookingOut.model_validate(booking)
+
+
+@router.post("/bookings/{booking_id}/cancel")
+def cancel_booking(
+    booking_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+    user: User = Depends(get_current_user),
+) -> BookingOut:
+    """Cancel one of your own bookings before its event starts."""
+    return BookingOut.model_validate(
+        booking_service.cancel_booking(session, user, booking_id, now)
+    )

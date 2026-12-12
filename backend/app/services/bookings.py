@@ -8,8 +8,15 @@ from typing import NoReturn
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.errors import EventAlreadyStarted, EventNotFound, NotEnoughSeats
-from app.models import Booking, Event, User
+from app.errors import BookingNotFound, EventAlreadyStarted, EventNotFound, NotEnoughSeats
+from app.models import (
+    BOOKING_CANCELLED,
+    BOOKING_CONFIRMED,
+    CANCELLED_BY_USER,
+    Booking,
+    Event,
+    User,
+)
 
 
 def book_tickets(
@@ -70,3 +77,35 @@ def list_user_bookings(session: Session, user: User) -> list[Booking]:
             .order_by(Booking.created_at.desc(), Booking.id.desc())
         )
     )
+
+
+def cancel_booking(
+    session: Session, user: User, booking_id: uuid.UUID, now: datetime
+) -> Booking:
+    """Cancel the user's own confirmed booking and give its seats back.
+
+    The status change is conditional, and seats are restored only if it changed
+    a row, so two simultaneous cancellations restore the seats once.
+    """
+    cancelled = session.execute(
+        update(Booking)
+        .where(
+            Booking.id == booking_id,
+            Booking.user_id == user.id,
+            Booking.status == BOOKING_CONFIRMED,
+        )
+        .values(status=BOOKING_CANCELLED, cancellation_reason=CANCELLED_BY_USER, cancelled_at=now)
+        .returning(Booking.event_id, Booking.tickets)
+    ).one_or_none()
+    if cancelled is None:
+        session.rollback()
+        raise BookingNotFound("Booking not found")
+    session.execute(
+        update(Event)
+        .where(Event.id == cancelled.event_id)
+        .values(available_seats=Event.available_seats + cancelled.tickets)
+    )
+    session.commit()
+    booking = session.get(Booking, booking_id)
+    session.refresh(booking)
+    return booking
