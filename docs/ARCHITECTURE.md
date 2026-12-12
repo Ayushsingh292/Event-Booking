@@ -162,7 +162,7 @@ All paths are under `/api`. "User" means any logged-in user, admins included.
 | `PUT /events/{id}` | admin | 200 | editable details only; seat fields are rejected |
 | `DELETE /events/{id}` | admin | 204 | soft delete; cancels confirmed bookings |
 | `POST /events/{id}/add-seats` | admin | 200 | body `{"seats": n}`; total capped at 1,000,000 |
-| `POST /events/{id}/bookings` | user | 201 | body `{"tickets": n}` |
+| `POST /events/{id}/book` | user | 201 | body `{"tickets": n}` |
 | `GET /bookings/me` | user | 200 | list, newest first, cancelled included |
 | `POST /bookings/{id}/cancel` | owner | 200 | |
 

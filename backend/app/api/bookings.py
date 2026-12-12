@@ -27,7 +27,7 @@ def my_bookings(
     ]
 
 
-@router.post("/events/{event_id}/bookings", status_code=status.HTTP_201_CREATED)
+@router.post("/events/{event_id}/book", status_code=status.HTTP_201_CREATED)
 def book_tickets(
     event_id: uuid.UUID,
     payload: BookingCreate,
