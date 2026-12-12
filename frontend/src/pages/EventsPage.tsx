@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import EventCard from "../components/EventCard";
 import { FormAlert } from "../components/FormParts";
+import Pagination from "../components/Pagination";
 import SearchForm, { type SearchFilters } from "../components/SearchForm";
 import type { EventPage } from "../types";
 import { useApiData } from "../useApiData";
@@ -57,29 +58,7 @@ export default function EventsPage() {
         </div>
       )}
 
-      {data && totalPages > 1 && (
-        <nav aria-label="Pages" className="mt-8 flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => setPage((current) => current - 1)}
-            disabled={page <= 1}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="text-sm text-slate-600">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPage((current) => current + 1)}
-            disabled={page >= totalPages}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50"
-          >
-            Next
-          </button>
-        </nav>
-      )}
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { errorMessage } from "../api";
 import { useAuth } from "../auth";
 import EventForm from "../components/EventForm";
 import { FormAlert } from "../components/FormParts";
+import Pagination from "../components/Pagination";
 import { formatDateTime, formatPrice, plural } from "../format";
 import type { EventItem, EventPage } from "../types";
 import { useApiData } from "../useApiData";
@@ -103,29 +104,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {data && totalPages > 1 && (
-        <nav aria-label="Pages" className="mt-6 flex items-center justify-center gap-4 text-sm">
-          <button
-            type="button"
-            onClick={() => setPage((current) => current - 1)}
-            disabled={page <= 1}
-            className="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-100 disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="text-slate-600">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPage((current) => current + 1)}
-            disabled={page >= totalPages}
-            className="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-100 disabled:opacity-50"
-          >
-            Next
-          </button>
-        </nav>
-      )}
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </section>
   );
 }
