@@ -115,3 +115,10 @@ class EventOut(BaseModel):
     def serialise_in_utc(self, starts_at: datetime) -> datetime:
         """Always UTC on the wire, whatever the database session's time zone."""
         return starts_at.astimezone(UTC)
+
+
+class EventPage(BaseModel):
+    items: list[EventOut]
+    total: int
+    page: int
+    page_size: int
