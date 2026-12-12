@@ -1,0 +1,106 @@
+"""GET /api/events: logged-in users browse upcoming events."""
+
+from datetime import timedelta
+
+EVENTS_URL = "/api/events"
+
+
+def codes(response):
+    return [event["code"] for event in response.json()["items"]]
+
+
+def test_login_is_required(client):
+    response = client.get(EVENTS_URL)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "NOT_AUTHENTICATED"
+
+
+def test_a_user_sees_upcoming_events_with_full_details(client, user_headers, create_event, now):
+    event = create_event(
+        code="JAZZ-1",
+        name="Jazz Evening",
+        venue="Blue Frog, Mumbai",
+        category="concert",
+        starts_at=now + timedelta(days=3),
+        price_paise=99_900,
+        total_seats=200,
+        available_seats=150,
+    )
+
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [
+            {
+                "id": str(event.id),
+                "code": "JAZZ-1",
+                "name": "Jazz Evening",
+                "venue": "Blue Frog, Mumbai",
+                "category": "concert",
+                "starts_at": "2027-06-04T12:00:00Z",
+                "price_paise": 99_900,
+                "total_seats": 200,
+                "available_seats": 150,
+            }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 20,
+    }
+
+
+def test_an_empty_list_when_there_are_no_events(client, user_headers):
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert response.json() == {"items": [], "total": 0, "page": 1, "page_size": 20}
+
+
+def test_admins_can_list_events_too(client, admin_headers, create_event):
+    create_event(code="ADMIN-VIEW")
+
+    response = client.get(EVENTS_URL, headers=admin_headers)
+
+    assert response.status_code == 200
+    assert codes(response) == ["ADMIN-VIEW"]
+
+
+def test_events_are_sorted_by_start_time_soonest_first(client, user_headers, create_event, now):
+    create_event(code="LATER", starts_at=now + timedelta(days=10))
+    create_event(code="SOONEST", starts_at=now + timedelta(minutes=5))
+    create_event(code="MIDDLE", starts_at=now + timedelta(days=2))
+
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert codes(response) == ["SOONEST", "MIDDLE", "LATER"]
+
+
+def test_events_that_have_started_are_hidden(client, user_headers, create_event, now):
+    create_event(code="PAST", starts_at=now - timedelta(days=1))
+    create_event(code="STARTING-NOW", starts_at=now)
+    create_event(code="UPCOMING", starts_at=now + timedelta(seconds=1))
+
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert codes(response) == ["UPCOMING"]
+    assert response.json()["total"] == 1
+
+
+def test_deleted_events_are_hidden(client, user_headers, create_event):
+    create_event(code="CANCELLED", deleted=True)
+    create_event(code="ON")
+
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert codes(response) == ["ON"]
+    assert response.json()["total"] == 1
+
+
+def test_sold_out_events_are_still_listed(client, user_headers, create_event):
+    create_event(code="SOLD-OUT", total_seats=10, available_seats=0)
+
+    response = client.get(EVENTS_URL, headers=user_headers)
+
+    assert codes(response) == ["SOLD-OUT"]
+    assert response.json()["items"][0]["available_seats"] == 0

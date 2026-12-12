@@ -8,7 +8,7 @@ database is never touched.
 import itertools
 import os
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 LOCAL_TEST_DATABASE_URL = (
@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.api.deps import get_now  # noqa: E402
 from app.db import get_engine, get_session  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import ROLE_ADMIN, ROLE_USER, User  # noqa: E402
+from app.models import ROLE_ADMIN, ROLE_USER, Event, User  # noqa: E402
 from app.security import create_access_token, hash_password  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -101,6 +101,38 @@ def create_user(db_session: Session) -> Callable[..., User]:
         return user
 
     return _create_user
+
+
+@pytest.fixture
+def create_event(db_session: Session) -> Callable[..., Event]:
+    """Factory that inserts an event directly, bypassing API rules, so tests
+    can set up past or deleted events, e.g. create_event(starts_at=..., deleted=True)."""
+    counter = itertools.count(1)
+
+    def _create_event(
+        starts_at: datetime | None = None,
+        deleted: bool = False,
+        total_seats: int = 100,
+        **fields,
+    ) -> Event:
+        number = next(counter)
+        event = Event(
+            code=fields.pop("code", f"EVT-{number}"),
+            name=fields.pop("name", f"Event {number}"),
+            venue=fields.pop("venue", "Town Hall, Pune"),
+            category=fields.pop("category", "other"),
+            starts_at=starts_at or NOW + timedelta(days=number),
+            price_paise=fields.pop("price_paise", 50_000),
+            total_seats=total_seats,
+            available_seats=fields.pop("available_seats", total_seats),
+            deleted_at=NOW - timedelta(hours=1) if deleted else None,
+            **fields,
+        )
+        db_session.add(event)
+        db_session.commit()
+        return event
+
+    return _create_event
 
 
 @pytest.fixture
