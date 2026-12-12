@@ -11,6 +11,22 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 
+class AppError(Exception):
+    """A business-rule failure. Services raise these; they know nothing about HTTP."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    code = "APP_ERROR"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class EmailAlreadyRegistered(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "EMAIL_ALREADY_REGISTERED"
+
+
 def error_response(
     status_code: int, code: str, message: str, details: list[dict[str, Any]] | None = None
 ) -> JSONResponse:
@@ -33,5 +49,10 @@ async def handle_validation_error(_: Request, exc: RequestValidationError) -> JS
     )
 
 
+async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
+    return error_response(exc.status_code, exc.code, exc.message)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(AppError, handle_app_error)
