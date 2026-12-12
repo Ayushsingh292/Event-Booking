@@ -1,0 +1,48 @@
+"""Booking rules. Seats are claimed with one conditional UPDATE, so the
+database, not application code, prevents overselling."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from app.errors import EventNotFound
+from app.models import Booking, Event, User
+
+
+def book_tickets(
+    session: Session, user: User, event_id: uuid.UUID, tickets: int, now: datetime
+) -> Booking:
+    """Claim seats and record the booking in one transaction.
+
+    The UPDATE only matches a live, unstarted event with enough seats left, and
+    PostgreSQL re-checks that condition after any concurrent update of the same
+    row, so two requests can never both take the last seat.
+    """
+    unit_price = session.execute(
+        update(Event)
+        .where(
+            Event.id == event_id,
+            Event.deleted_at.is_(None),
+            Event.starts_at > now,
+            Event.available_seats >= tickets,
+        )
+        .values(available_seats=Event.available_seats - tickets)
+        .returning(Event.price_paise)
+    ).scalar_one_or_none()
+    if unit_price is None:
+        session.rollback()
+        raise EventNotFound("Event not found")
+    booking = Booking(
+        user_id=user.id,
+        event_id=event_id,
+        tickets=tickets,
+        unit_price_paise=unit_price,
+        total_price_paise=tickets * unit_price,
+        created_at=now,
+    )
+    session.add(booking)
+    session.commit()
+    session.refresh(booking)
+    return booking

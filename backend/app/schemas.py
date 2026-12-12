@@ -11,6 +11,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PlainSerializer,
     StrictInt,
     StringConstraints,
     ValidationInfo,
@@ -184,3 +185,39 @@ class EventSearch(BaseModel):
         if date_to is not None and date_from is not None and date_to < date_from:
             raise ValueError("date_to must not be before date_from")
         return date_to
+
+
+# Times always go out in UTC, whatever the database session's time zone.
+UtcDatetime = Annotated[datetime, PlainSerializer(lambda value: value.astimezone(UTC))]
+
+
+class BookingCreate(BaseModel):
+    """Tickets must be a real JSON integer of at least 1 (no "2", 2.5 or true)."""
+
+    tickets: SeatCount
+
+
+class BookingEventOut(BaseModel):
+    """The parts of an event a booking needs to show."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+    venue: str
+    starts_at: UtcDatetime
+
+
+class BookingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tickets: int
+    unit_price_paise: int
+    total_price_paise: int
+    status: str
+    cancellation_reason: str | None
+    created_at: UtcDatetime
+    cancelled_at: UtcDatetime | None
+    event: BookingEventOut
