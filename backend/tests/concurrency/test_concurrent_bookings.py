@@ -9,7 +9,7 @@ from tests.concurrency.conftest import all_at_once, bearer, make_event, make_use
 
 
 def book_all_at_once(client, event, users, tickets_for):
-    url = f"/api/events/{event.id}/bookings"
+    url = f"/api/events/{event.id}/book"
     calls = [
         partial(client.post, url, json={"tickets": tickets_for(i)}, headers=bearer(user))
         for i, user in enumerate(users)

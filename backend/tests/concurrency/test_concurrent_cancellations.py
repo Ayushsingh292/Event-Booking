@@ -21,7 +21,7 @@ def test_ten_simultaneous_cancels_restore_the_seats_once(committed, client):
     [user] = make_users(committed, 1)
     headers = bearer(user)
     booking_id = client.post(
-        f"/api/events/{event.id}/bookings", json={"tickets": 4}, headers=headers
+        f"/api/events/{event.id}/book", json={"tickets": 4}, headers=headers
     ).json()["id"]
     url = f"/api/bookings/{booking_id}/cancel"
 
@@ -40,7 +40,7 @@ def test_bookings_and_cancellations_together_keep_every_seat_accounted_for(commi
     event = make_event(committed, seats=6)
     holders = make_users(committed, 6)
     buyers = make_users(committed, 10, prefix="late")
-    booking_url = f"/api/events/{event.id}/bookings"
+    booking_url = f"/api/events/{event.id}/book"
     held = []
     for user in holders:
         headers = bearer(user)
