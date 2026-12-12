@@ -2,6 +2,10 @@
 
 from fastapi import FastAPI
 
+from app.api import health
+
+API_PREFIX = "/api"
+
 
 def create_app() -> FastAPI:
     """Build and configure the FastAPI application.
@@ -9,7 +13,9 @@ def create_app() -> FastAPI:
     Using a factory keeps app construction explicit and lets tests build a
     fresh instance with their own dependency overrides.
     """
-    return FastAPI(title="Event Ticket Booking API", version="0.1.0")
+    app = FastAPI(title="Event Ticket Booking API", version="0.1.0")
+    app.include_router(health.router, prefix=API_PREFIX)
+    return app
 
 
 app = create_app()
