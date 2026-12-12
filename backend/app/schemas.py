@@ -15,7 +15,6 @@ from pydantic import (
     StrictInt,
     StringConstraints,
     ValidationInfo,
-    field_serializer,
     field_validator,
 )
 
@@ -88,6 +87,10 @@ PricePaise = Annotated[StrictInt, Field(ge=0, le=MAX_PRICE_PAISE)]
 SeatCount = Annotated[StrictInt, Field(ge=1, le=MAX_SEATS)]
 
 
+# Times always go out in UTC, whatever the database session's time zone.
+UtcDatetime = Annotated[datetime, PlainSerializer(lambda value: value.astimezone(UTC))]
+
+
 class EventCreate(BaseModel):
     """New event input. Numbers must be real JSON integers (no "10", 2.5 or
     true), and starts_at must carry a UTC offset so it is unambiguous."""
@@ -128,15 +131,10 @@ class EventOut(BaseModel):
     name: str
     venue: str
     category: str
-    starts_at: datetime
+    starts_at: UtcDatetime
     price_paise: int
     total_seats: int
     available_seats: int
-
-    @field_serializer("starts_at")
-    def serialise_in_utc(self, starts_at: datetime) -> datetime:
-        """Always UTC on the wire, whatever the database session's time zone."""
-        return starts_at.astimezone(UTC)
 
 
 class EventPage(BaseModel):
@@ -185,10 +183,6 @@ class EventSearch(BaseModel):
         if date_to is not None and date_from is not None and date_to < date_from:
             raise ValueError("date_to must not be before date_from")
         return date_to
-
-
-# Times always go out in UTC, whatever the database session's time zone.
-UtcDatetime = Annotated[datetime, PlainSerializer(lambda value: value.astimezone(UTC))]
 
 
 class BookingCreate(BaseModel):
