@@ -59,6 +59,11 @@ class EventNotFound(AppError):
     code = "EVENT_NOT_FOUND"
 
 
+class EventAlreadyStarted(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "EVENT_ALREADY_STARTED"
+
+
 def error_response(
     status_code: int,
     code: str,

@@ -8,7 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import violates_constraint
-from app.errors import EventCodeTaken, EventNotFound, StartTimeNotInFuture
+from app.errors import (
+    EventAlreadyStarted,
+    EventCodeTaken,
+    EventNotFound,
+    StartTimeNotInFuture,
+)
 from app.models import Event
 from app.schemas import EventCreate, EventSearch, EventUpdate
 
@@ -58,11 +63,19 @@ def update_event(
     """Replace an event's editable details. Seat counts are never touched,
     and the start time must stay in the future."""
     event = _get_live_event_for_update(session, event_id)
+    if event.starts_at <= now:
+        raise EventAlreadyStarted("An event that has started cannot be edited")
     if data.starts_at <= now:
         raise StartTimeNotInFuture("An event must start in the future")
     for field, value in data.model_dump().items():
         setattr(event, field, value)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        if violates_constraint(error, EVENT_CODE_CONSTRAINT):
+            raise EventCodeTaken(f"Event code {data.code} is already in use") from None
+        raise
     session.refresh(event)
     return event
 
