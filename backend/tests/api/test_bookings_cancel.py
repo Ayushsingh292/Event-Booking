@@ -122,3 +122,56 @@ def test_a_malformed_id_is_a_validation_error(client, headers):
 
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["field"] == "booking_id"
+
+
+# Conflicts: the booking and the seats stay as they were
+
+
+def test_cancelling_twice_is_a_conflict(client, headers, booking, event, db_session):
+    client.post(cancel_url(booking.id), headers=headers)
+
+    response = client.post(cancel_url(booking.id), headers=headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "BOOKING_ALREADY_CANCELLED"
+    assert stored(db_session, Event, event.id).available_seats == 10
+
+
+def test_a_booking_cancelled_with_its_event_cannot_be_cancelled_again(
+    client, headers, user, create_event, create_booking, db_session
+):
+    gone = create_event(deleted=True, total_seats=10, available_seats=6)
+    booking = create_booking(user, gone, tickets=4, cancelled_reason="event_cancelled")
+
+    response = client.post(cancel_url(booking.id), headers=headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "BOOKING_ALREADY_CANCELLED"
+    assert stored(db_session, Booking, booking.id).cancellation_reason == "event_cancelled"
+    assert stored(db_session, Event, gone.id).available_seats == 6
+
+
+@pytest.mark.parametrize("started", [timedelta(0), timedelta(hours=3)])
+def test_a_booking_cannot_be_cancelled_once_the_event_has_started(
+    client, headers, user, create_event, create_booking, now, started, db_session
+):
+    running = create_event(starts_at=now - started, total_seats=10, available_seats=6)
+    booking = create_booking(user, running, tickets=4)
+
+    response = client.post(cancel_url(booking.id), headers=headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_ALREADY_STARTED"
+    assert stored(db_session, Booking, booking.id).status == "confirmed"
+    assert stored(db_session, Event, running.id).available_seats == 6
+
+
+def test_someone_elses_cancelled_booking_is_still_not_found(
+    client, auth_headers, create_user, create_booking, event
+):
+    theirs = create_booking(create_user(), event, cancelled_reason="user")
+
+    response = client.post(cancel_url(theirs.id), headers=auth_headers(create_user()))
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "BOOKING_NOT_FOUND"
