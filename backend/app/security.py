@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
 import jwt
 from argon2 import PasswordHasher
@@ -23,6 +24,16 @@ def verify_password(password_hash: str, password: str) -> bool:
         return _password_hasher.verify(password_hash, password)
     except VerifyMismatchError:
         return False
+
+
+@lru_cache
+def dummy_password_hash() -> str:
+    """A real Argon2 hash that matches no user's password.
+
+    Verifying against it when an email is unknown makes that path take as long
+    as a wrong-password check. Built lazily to keep serverless cold starts fast.
+    """
+    return hash_password(uuid.uuid4().hex)
 
 
 def create_access_token(user_id: uuid.UUID) -> str:
