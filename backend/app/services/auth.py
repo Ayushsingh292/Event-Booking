@@ -4,10 +4,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db import violates_constraint
 from app.errors import EmailAlreadyRegistered, InvalidCredentials
 from app.models import ROLE_ADMIN, ROLE_USER, User
 from app.schemas import RegisterRequest
 from app.security import dummy_password_hash, hash_password, verify_password
+
+EMAIL_CONSTRAINT = "uq_users_email"
 
 
 def register_user(session: Session, email: str, password: str) -> User:
@@ -20,9 +23,11 @@ def register_user(session: Session, email: str, password: str) -> User:
     session.add(user)
     try:
         session.commit()
-    except IntegrityError:
+    except IntegrityError as error:
         session.rollback()
-        raise EmailAlreadyRegistered("An account with this email already exists") from None
+        if violates_constraint(error, EMAIL_CONSTRAINT):
+            raise EmailAlreadyRegistered("An account with this email already exists") from None
+        raise
     session.refresh(user)
     return user
 
