@@ -3,6 +3,7 @@
 import os
 
 import jwt
+import pytest
 from argon2 import PasswordHasher
 from sqlalchemy import select
 
@@ -58,3 +59,37 @@ def test_register_token_identifies_the_user_and_expires_after_one_hour(client):
     claims = jwt.decode(body["access_token"], os.environ["JWT_SECRET"], algorithms=["HS256"])
     assert claims["sub"] == body["user"]["id"]
     assert claims["exp"] - claims["iat"] == 60 * 60
+
+
+# --- Validation -------------------------------------------------------------
+
+def assert_validation_error(response, field):
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert error["message"]
+    assert any(detail["field"] == field for detail in error["details"])
+
+
+@pytest.mark.parametrize(
+    "email",
+    ["", "   ", "not-an-email", "missing-domain@", "@missing-local.com", "no-dot@example", "two words@example.com"],
+)
+def test_register_rejects_an_invalid_email(client, email):
+    assert_validation_error(register(client, email=email), "email")
+
+
+def test_register_rejects_a_password_shorter_than_eight_characters(client):
+    assert_validation_error(register(client, password="seven77"), "password")
+
+
+def test_register_accepts_a_password_of_exactly_eight_characters(client):
+    assert register(client, password="eight888").status_code == 201
+
+
+@pytest.mark.parametrize("missing", ["email", "password"])
+def test_register_rejects_a_request_missing_a_required_field(client, missing):
+    payload = {"email": "alice@example.com", "password": VALID_PASSWORD}
+    del payload[missing]
+
+    assert_validation_error(client.post(REGISTER_URL, json=payload), missing)
