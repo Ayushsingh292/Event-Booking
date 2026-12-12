@@ -192,3 +192,10 @@ def test_invalid_pagination_is_rejected(client, user_headers, params, field):
     error = response.json()["error"]
     assert error["code"] == "VALIDATION_ERROR"
     assert [detail["field"] for detail in error["details"]] == [field]
+
+
+def test_an_absurdly_large_page_is_rejected_rather_than_crashing(client, user_headers):
+    response = client.get(EVENTS_URL, params={"page": 10**20}, headers=user_headers)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["field"] == "page"
