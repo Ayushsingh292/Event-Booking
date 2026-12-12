@@ -1,11 +1,12 @@
 """Account registration and authentication rules."""
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.errors import EmailAlreadyRegistered
+from app.errors import EmailAlreadyRegistered, InvalidCredentials
 from app.models import ROLE_USER, User
-from app.security import hash_password
+from app.security import hash_password, verify_password
 
 
 def register_user(session: Session, email: str, password: str) -> User:
@@ -22,4 +23,16 @@ def register_user(session: Session, email: str, password: str) -> User:
         session.rollback()
         raise EmailAlreadyRegistered("An account with this email already exists") from None
     session.refresh(user)
+    return user
+
+
+def authenticate_user(session: Session, email: str, password: str) -> User:
+    """Return the user for valid credentials.
+
+    An unknown email and a wrong password raise the same error, so the
+    response never reveals which emails are registered.
+    """
+    user = session.scalars(select(User).where(User.email == email)).one_or_none()
+    if user is None or not verify_password(user.password_hash, password):
+        raise InvalidCredentials("Invalid email or password")
     return user

@@ -27,6 +27,11 @@ class EmailAlreadyRegistered(AppError):
     code = "EMAIL_ALREADY_REGISTERED"
 
 
+class InvalidCredentials(AppError):
+    status_code = status.HTTP_401_UNAUTHORIZED
+    code = "INVALID_CREDENTIALS"
+
+
 def error_response(
     status_code: int, code: str, message: str, details: list[dict[str, Any]] | None = None
 ) -> JSONResponse:

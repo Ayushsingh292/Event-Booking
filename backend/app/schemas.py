@@ -28,6 +28,19 @@ class RegisterRequest(BaseModel):
         return email
 
 
+class LoginRequest(BaseModel):
+    """Login input. Only presence is checked, so a malformed password is
+    simply wrong rather than a validation error that hints at the rules."""
+
+    email: str
+    password: str
+
+    @field_validator("email")
+    @classmethod
+    def normalise_email(cls, email: str) -> str:
+        return email.strip().lower()
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
