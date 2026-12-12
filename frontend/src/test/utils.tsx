@@ -105,3 +105,54 @@ export function requestsTo(fetchMock: ReturnType<typeof mockFetch>, method: stri
     .map(([input, init]) => ({ url: new URL(String(input), "http://localhost"), init }))
     .filter(({ url, init }) => (init?.method ?? "GET") === method && url.pathname === path);
 }
+
+export type TestBooking = {
+  id: string;
+  tickets: number;
+  unit_price_paise: number;
+  total_price_paise: number;
+  status: "confirmed" | "cancelled";
+  cancellation_reason: "user" | "event_cancelled" | null;
+  created_at: string;
+  cancelled_at: string | null;
+  event: { id: string; code: string; name: string; venue: string; starts_at: string };
+};
+
+let bookingCounter = 0;
+
+/** A confirmed booking for an event `daysFromNow` days away (negative = started). */
+export function makeBooking(
+  overrides: Partial<TestBooking> = {},
+  eventOverrides: Partial<TestBooking["event"]> = {},
+  daysFromNow = 7,
+): TestBooking {
+  bookingCounter += 1;
+  return {
+    id: `b-${bookingCounter}`,
+    tickets: 2,
+    unit_price_paise: 50_000,
+    total_price_paise: 100_000,
+    status: "confirmed",
+    cancellation_reason: null,
+    created_at: new Date(Date.now() - 86_400_000).toISOString(),
+    cancelled_at: null,
+    event: {
+      id: `e-b${bookingCounter}`,
+      code: `EVT-B${bookingCounter}`,
+      name: `Booked Event ${bookingCounter}`,
+      venue: "Town Hall, Pune",
+      starts_at: new Date(Date.now() + daysFromNow * 86_400_000).toISOString(),
+      ...eventOverrides,
+    },
+    ...overrides,
+  };
+}
+
+export function cancelled(booking: TestBooking, reason: "user" | "event_cancelled"): TestBooking {
+  return {
+    ...booking,
+    status: "cancelled",
+    cancellation_reason: reason,
+    cancelled_at: new Date().toISOString(),
+  };
+}
