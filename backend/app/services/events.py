@@ -1,6 +1,6 @@
 """Event management rules."""
 
-from datetime import datetime
+from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +12,9 @@ from app.models import Event
 from app.schemas import EventCreate, EventSearch
 
 EVENT_CODE_CONSTRAINT = "uq_events_code"
+
+# The zone the app displays times in; search dates are calendar days here.
+IST = timezone(timedelta(hours=5, minutes=30), "IST")
 
 
 def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
@@ -45,9 +48,17 @@ def _contains(term: str) -> str:
 def _matching_events(now: datetime, filters: EventSearch) -> Select[tuple[Event]]:
     """The one query behind both the event list and search.
 
-    Deleted events never match. Events that have already started are hidden.
+    Deleted events never match. Events that have started are hidden unless
+    `date_from` is given, in which case it is the only lower bound.
     """
-    query = select(Event).where(Event.deleted_at.is_(None), Event.starts_at > now)
+    query = select(Event).where(Event.deleted_at.is_(None))
+    if filters.date_from:
+        query = query.where(Event.starts_at >= datetime.combine(filters.date_from, time.min, IST))
+    else:
+        query = query.where(Event.starts_at > now)
+    if filters.date_to:
+        # The last microsecond of the day, which also avoids overflowing at 9999-12-31.
+        query = query.where(Event.starts_at <= datetime.combine(filters.date_to, time.max, IST))
     if filters.name:
         query = query.where(Event.name.ilike(_contains(filters.name), escape="\\"))
     if filters.venue:

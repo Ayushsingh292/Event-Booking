@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -153,3 +153,15 @@ class EventSearch(BaseModel):
         if max_price is not None and min_price is not None and max_price < min_price:
             raise ValueError("max_price must not be less than min_price")
         return max_price
+
+    # Calendar days in India Standard Time; both ends are included.
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @field_validator("date_to")
+    @classmethod
+    def _date_to_not_before_from(cls, date_to: date | None, info: ValidationInfo) -> date | None:
+        date_from = info.data.get("date_from")
+        if date_to is not None and date_from is not None and date_to < date_from:
+            raise ValueError("date_to must not be before date_from")
+        return date_to
