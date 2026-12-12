@@ -69,6 +69,11 @@ class SeatLimitExceeded(AppError):
     code = "SEAT_LIMIT_EXCEEDED"
 
 
+class NotEnoughSeats(AppError):
+    status_code = status.HTTP_409_CONFLICT
+    code = "NOT_ENOUGH_SEATS"
+
+
 def error_response(
     status_code: int,
     code: str,

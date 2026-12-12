@@ -3,11 +3,12 @@ database, not application code, prevents overselling."""
 
 import uuid
 from datetime import datetime
+from typing import NoReturn
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.errors import EventNotFound
+from app.errors import EventAlreadyStarted, EventNotFound, NotEnoughSeats
 from app.models import Booking, Event, User
 
 
@@ -33,7 +34,7 @@ def book_tickets(
     ).scalar_one_or_none()
     if unit_price is None:
         session.rollback()
-        raise EventNotFound("Event not found")
+        _explain_refusal(session, event_id, now)
     booking = Booking(
         user_id=user.id,
         event_id=event_id,
@@ -46,3 +47,14 @@ def book_tickets(
     session.commit()
     session.refresh(booking)
     return booking
+
+
+def _explain_refusal(session: Session, event_id: uuid.UUID, now: datetime) -> NoReturn:
+    """The seat UPDATE matched nothing: work out which condition failed."""
+    event = session.get(Event, event_id)
+    if event is None or event.deleted_at is not None:
+        raise EventNotFound("Event not found")
+    if event.starts_at <= now:
+        raise EventAlreadyStarted("An event that has started cannot be booked")
+    seats = event.available_seats
+    raise NotEnoughSeats(f"Only {seats} seat{'' if seats == 1 else 's'} left")
