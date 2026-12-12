@@ -2,9 +2,10 @@
 
 import re
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_serializer
 
 # A deliberately simple shape check: something@something.tld with no spaces.
 # Deliverability is out of scope, so no extra validation library is needed.
@@ -56,3 +57,36 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+Trimmed = Annotated[str, AfterValidator(str.strip)]
+EventCode = Annotated[str, AfterValidator(lambda code: code.strip().upper())]
+
+
+class EventCreate(BaseModel):
+    code: EventCode
+    name: Trimmed
+    venue: Trimmed
+    category: str
+    starts_at: datetime
+    price_paise: int
+    total_seats: int
+
+
+class EventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+    venue: str
+    category: str
+    starts_at: datetime
+    price_paise: int
+    total_seats: int
+    available_seats: int
+
+    @field_serializer("starts_at")
+    def serialise_in_utc(self, starts_at: datetime) -> datetime:
+        """Always UTC on the wire, whatever the database session's time zone."""
+        return starts_at.astimezone(UTC)

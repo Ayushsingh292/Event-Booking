@@ -1,4 +1,6 @@
-"""Request dependencies that authenticate the caller and check their role."""
+"""Request dependencies: the clock, the authenticated caller and their role."""
+
+from datetime import UTC, datetime
 
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -8,6 +10,14 @@ from app.db import get_session
 from app.errors import Forbidden, NotAuthenticated
 from app.models import ROLE_ADMIN, User
 from app.security import decode_access_token
+
+
+
+def get_now() -> datetime:
+    """The current time in UTC. Business rules take time from here so tests
+    can freeze it by overriding this dependency."""
+    return datetime.now(UTC)
+
 
 # auto_error=False so a missing or non-Bearer header reaches our own error body.
 _bearer_scheme = HTTPBearer(auto_error=False)

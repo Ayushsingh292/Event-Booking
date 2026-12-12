@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 
-from app.api import auth, health
+from app.api import auth, events, health
 from app.errors import register_error_handlers
 
 API_PREFIX = "/api"
@@ -18,6 +18,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(auth.router, prefix=API_PREFIX)
+    app.include_router(events.router, prefix=API_PREFIX)
     return app
 
 
