@@ -93,3 +93,17 @@ def test_register_rejects_a_request_missing_a_required_field(client, missing):
     del payload[missing]
 
     assert_validation_error(client.post(REGISTER_URL, json=payload), missing)
+
+
+# --- Duplicate email --------------------------------------------------------
+
+
+@pytest.mark.parametrize("second_email", ["alice@example.com", "ALICE@Example.com"])
+def test_register_rejects_an_email_that_is_already_registered(client, db_session, second_email):
+    register(client, email="alice@example.com")
+
+    response = register(client, email=second_email)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EMAIL_ALREADY_REGISTERED"
+    assert len(db_session.scalars(select(User)).all()) == 1
