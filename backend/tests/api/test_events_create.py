@@ -1,5 +1,6 @@
 """POST /api/events: admins add new events."""
 
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -167,3 +168,33 @@ def test_an_event_one_minute_ahead_is_accepted(client, admin_headers, payload, n
     payload["starts_at"] = (now + timedelta(minutes=1)).isoformat()
 
     assert client.post(EVENTS_URL, json=payload, headers=admin_headers).status_code == 201
+
+
+# --- Unique event code ------------------------------------------------------
+
+
+@pytest.mark.parametrize("second_code", ["ROCK-2027", "rock-2027", "  Rock-2027 "])
+def test_a_code_already_in_use_is_rejected(
+    client, admin_headers, payload, db_session, second_code
+):
+    client.post(EVENTS_URL, json=payload, headers=admin_headers)
+
+    response = client.post(EVENTS_URL, json={**payload, "code": second_code}, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_CODE_TAKEN"
+    assert len(db_session.scalars(select(Event)).all()) == 1
+
+
+def test_the_code_of_a_deleted_event_stays_reserved(
+    client, admin_headers, payload, db_session, now
+):
+    event_id = client.post(EVENTS_URL, json=payload, headers=admin_headers).json()["id"]
+    deleted = db_session.get(Event, uuid.UUID(event_id))
+    deleted.deleted_at = now
+    db_session.commit()
+
+    response = client.post(EVENTS_URL, json=payload, headers=admin_headers)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "EVENT_CODE_TAKEN"
