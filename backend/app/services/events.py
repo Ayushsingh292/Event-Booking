@@ -52,6 +52,12 @@ def _matching_events(now: datetime, filters: EventSearch) -> Select[tuple[Event]
         query = query.where(Event.name.ilike(_contains(filters.name), escape="\\"))
     if filters.venue:
         query = query.where(Event.venue.ilike(_contains(filters.venue), escape="\\"))
+    if filters.category:
+        query = query.where(Event.category == filters.category)
+    if filters.min_price is not None:
+        query = query.where(Event.price_paise >= filters.min_price)
+    if filters.max_price is not None:
+        query = query.where(Event.price_paise <= filters.max_price)
     return query
 
 

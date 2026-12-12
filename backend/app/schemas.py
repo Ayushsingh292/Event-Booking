@@ -13,7 +13,9 @@ from pydantic import (
     Field,
     StrictInt,
     StringConstraints,
+    ValidationInfo,
     field_serializer,
+    field_validator,
 )
 
 from app.models import EVENT_CATEGORIES
@@ -139,3 +141,15 @@ class EventSearch(BaseModel):
 
     name: SearchText | None = None
     venue: SearchText | None = None
+    category: EventCategory | None = None
+    # Query strings are text, so these parse "500" as 500 (but not "10.5").
+    min_price: Annotated[int, Field(ge=0, le=MAX_PRICE_PAISE)] | None = None
+    max_price: Annotated[int, Field(ge=0, le=MAX_PRICE_PAISE)] | None = None
+
+    @field_validator("max_price")
+    @classmethod
+    def _max_price_not_below_min(cls, max_price: int | None, info: ValidationInfo) -> int | None:
+        min_price = info.data.get("min_price")
+        if max_price is not None and min_price is not None and max_price < min_price:
+            raise ValueError("max_price must not be less than min_price")
+        return max_price
