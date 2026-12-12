@@ -1,0 +1,69 @@
+
+ RUN  v5.1.2 <repo>/frontend
+
+ ✓ src/auth.test.tsx > route protection > a visitor who is not logged in is sent to the login page 284ms
+ ✓ src/auth.test.tsx > route protection > a logged-in user reaches protected pages 33ms
+ ✓ src/auth.test.tsx > route protection > an expired session counts as logged out 23ms
+ ✓ src/bookings.test.tsx > listing my bookings > shows each booking with its event, tickets and total 326ms
+ ✓ src/bookings.test.tsx > listing my bookings > tells the two kinds of cancellation apart 75ms
+ ✓ src/events.test.tsx > listing upcoming events > shows each event's details, with times in IST and prices in rupees 364ms
+ ✓ src/events.test.tsx > listing upcoming events > a free event says so 65ms
+ ✓ src/register.test.tsx > the login page links to registration 377ms
+ ✓ src/auth.test.tsx > route protection > a user who is not an admin is sent away from admin pages 56ms
+ ✓ src/auth.test.tsx > route protection > an admin reaches admin pages and sees the admin link 40ms
+ ✓ src/auth.test.tsx > route protection > a logged-in user visiting the login page goes to events 31ms
+ ✓ src/bookings.test.tsx > listing my bookings > no bookings points the user to the events 48ms
+ ✓ src/bookings.test.tsx > listing my bookings > a failed load shows the error 28ms
+ ✓ src/events.test.tsx > listing upcoming events > an empty list explains that nothing is on 36ms
+ ✓ src/events.test.tsx > listing upcoming events > a failed load shows the error 40ms
+ ✓ src/bookings.test.tsx > which bookings can be cancelled > only a confirmed booking for an event that has not started shows Cancel 81ms
+ ✓ src/events.test.tsx > listing upcoming events > moving between pages asks for the next page 163ms
+ ✓ src/bookings.test.tsx > cancelling a booking > asks for confirmation, then cancels and shows the booking as cancelled 138ms
+ ✓ src/events.test.tsx > listing upcoming events > an expired session during use returns to the login page 43ms
+ ✓ src/events.test.tsx > the Book button > is disabled for a sold-out event 34ms
+ ✓ src/events.test.tsx > the Book button > is disabled for an event that has started 47ms
+ ✓ src/bookings.test.tsx > cancelling a booking > keeping the booking sends nothing 133ms
+ ✓ src/events.test.tsx > the Book button > is enabled for an upcoming event with seats 43ms
+ ✓ src/register.test.tsx > registering logs the new user in and shows the events 615ms
+ ✓ src/bookings.test.tsx > cancelling a booking > the button is disabled while the cancellation is in flight 177ms
+ ✓ src/events.test.tsx > booking tickets > books the chosen number of tickets and shows the new seat count 170ms
+ ✓ src/bookings.test.tsx > cancelling a booking > a refused cancellation shows the reason and reloads the list 144ms
+ ✓ src/auth.test.tsx > logging in > valid credentials log in and return to the page first requested 617ms
+ ✓ src/events.test.tsx > booking tickets > rejects "0" tickets without calling the server 156ms
+ ✓ src/events.test.tsx > booking tickets > rejects "" tickets without calling the server 110ms
+ ✓ src/register.test.tsx > a malformed email and a short password are flagged without calling the server 411ms
+ ✓ src/events.test.tsx > booking tickets > rejects "1.5" tickets without calling the server 186ms
+ ✓ src/search.test.tsx > searching sends every filter, with rupees converted to paise 1538ms
+ ✓ src/events.test.tsx > booking tickets > rejects "6" tickets without calling the server 185ms
+ ✓ src/auth.test.tsx > logging in > wrong credentials show the server's message and stay on the page 563ms
+ ✓ src/auth.test.tsx > logging in > empty fields are flagged without calling the server 64ms
+ ✓ src/events.test.tsx > booking tickets > allows booking every seat left 157ms
+ ✓ src/search.test.tsx > only the filters that are filled in are sent 296ms
+ ✓ src/register.test.tsx > a password of exactly 8 characters is accepted 508ms
+ ✓ src/events.test.tsx > booking tickets > disables Book while the booking is in flight 233ms
+ ✓ src/admin.test.tsx > adding an event > sends the event with the time in IST and the price in paise 2030ms
+ ✓ src/search.test.tsx > a new search starts from the first page 323ms
+ ✓ src/events.test.tsx > booking tickets > shows the server's reason when a booking is refused and refreshes the seats 187ms
+ ✓ src/events.test.tsx > cards are labelled by event name for assistive technology 52ms
+ ✓ src/auth.test.tsx > logging in > the button is disabled while the request is in flight 623ms
+ ✓ src/search.test.tsx > no results gets its own message 303ms
+ ✓ src/register.test.tsx > an email already registered shows the server's message 629ms
+ ✓ src/admin.test.tsx > adding an event > missing or invalid fields are flagged without calling the server 549ms
+ ✓ src/auth.test.tsx > logging in > a network failure shows a friendly message 544ms
+ ✓ src/auth.test.tsx > logging out > logging out clears the session and returns to the login page 90ms
+ ✓ src/search.test.tsx > clearing the filters returns to the full list 411ms
+ ✓ src/register.test.tsx > field errors from the server appear next to their fields 593ms
+ ✓ src/search.test.tsx > invalid filters {"Min price (₹)":"500","Max price (₹)":"100"} are explained without searching 378ms
+ ✓ src/search.test.tsx > invalid filters {"From":"2030-06-10","To":"2030-06-01"} are explained without searching 532ms
+ ✓ src/search.test.tsx > invalid filters {"Min price (₹)":"-5"} are explained without searching 200ms
+ ✓ src/admin.test.tsx > adding an event > a code already in use is shown next to the code field 1534ms
+ ✓ src/admin.test.tsx > editing an event > the form starts with the event's details, and saving sends no seat fields 498ms
+ ✓ src/admin.test.tsx > deleting an event > asks for confirmation, warning that bookings will be cancelled 135ms
+ ✓ src/admin.test.tsx > adding seats > sends the number of seats to add 156ms
+ ✓ src/admin.test.tsx > adding seats > a non-positive amount is flagged without calling the server 189ms
+
+ Test Files  6 passed (6)
+      Tests  60 passed (60)
+   Start at  23:27:10
+   Duration  10.69s (environment 48%, tests 38%, setup 9%, import 5%, transform 1%)
+
