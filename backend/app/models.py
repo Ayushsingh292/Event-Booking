@@ -3,13 +3,27 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Integer, MetaData, String, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"
 
 EVENT_CATEGORIES = ("concert", "conference", "sports", "theatre", "other")
+
+BOOKING_CONFIRMED = "confirmed"
+BOOKING_CANCELLED = "cancelled"
+CANCELLED_BY_USER = "user"
+CANCELLED_WITH_EVENT = "event_cancelled"
 
 
 class Base(DeclarativeBase):
@@ -73,3 +87,46 @@ class Event(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class Booking(Base):
+    """Tickets a user holds for an event. Prices are snapshots taken at booking time."""
+
+    __tablename__ = "bookings"
+    __table_args__ = (
+        CheckConstraint("tickets > 0", name="tickets_positive"),
+        CheckConstraint("unit_price_paise >= 0", name="unit_price_not_negative"),
+        # bigint arithmetic so the check itself cannot overflow on large orders.
+        CheckConstraint(
+            "total_price_paise = tickets::bigint * unit_price_paise", name="total_price"
+        ),
+        CheckConstraint(
+            f"status IN ('{BOOKING_CONFIRMED}', '{BOOKING_CANCELLED}')", name="status"
+        ),
+        CheckConstraint(
+            f"cancellation_reason IN ('{CANCELLED_BY_USER}', '{CANCELLED_WITH_EVENT}')",
+            name="cancellation_reason",
+        ),
+        # A reason and time exist exactly when the booking is cancelled.
+        CheckConstraint(
+            f"(status = '{BOOKING_CONFIRMED}' AND cancellation_reason IS NULL"
+            " AND cancelled_at IS NULL)"
+            f" OR (status = '{BOOKING_CANCELLED}' AND cancellation_reason IS NOT NULL"
+            " AND cancelled_at IS NOT NULL)",
+            name="cancellation_consistent",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    event_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("events.id"), index=True)
+    tickets: Mapped[int] = mapped_column(Integer)
+    unit_price_paise: Mapped[int] = mapped_column(Integer)
+    # Up to 1,000,000 tickets at ₹1 crore each would overflow a 32-bit integer.
+    total_price_paise: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), default=BOOKING_CONFIRMED)
+    cancellation_reason: Mapped[str | None] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
