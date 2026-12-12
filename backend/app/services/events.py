@@ -58,14 +58,17 @@ def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
     return event
 
 
-def _get_live_event_for_update(session: Session, event_id: uuid.UUID) -> Event:
+def _get_changeable_event(session: Session, event_id: uuid.UUID, now: datetime) -> Event:
     """The event, row-locked until commit so concurrent changes queue up.
 
-    A soft-deleted event is treated as missing.
+    A soft-deleted event is treated as missing; one that has started can no
+    longer be changed.
     """
     event = session.get(Event, event_id, with_for_update=True)
     if event is None or event.deleted_at is not None:
         raise EventNotFound("Event not found")
+    if event.starts_at <= now:
+        raise EventAlreadyStarted("An event that has started cannot be changed")
     return event
 
 
@@ -74,9 +77,7 @@ def update_event(
 ) -> Event:
     """Replace an event's editable details. Seat counts are never touched,
     and the start time must stay in the future."""
-    event = _get_live_event_for_update(session, event_id)
-    if event.starts_at <= now:
-        raise EventAlreadyStarted("An event that has started cannot be edited")
+    event = _get_changeable_event(session, event_id, now)
     _require_future_start(data.starts_at, now)
     for field, value in data.model_dump().items():
         setattr(event, field, value)
@@ -93,9 +94,7 @@ def delete_event(session: Session, event_id: uuid.UUID, now: datetime) -> None:
     it. The row lock taken here makes a simultaneous booking wait, then fail
     because the event is deleted, so no booking can slip in afterwards.
     """
-    event = _get_live_event_for_update(session, event_id)
-    if event.starts_at <= now:
-        raise EventAlreadyStarted("An event that has started cannot be deleted")
+    event = _get_changeable_event(session, event_id, now)
     event.deleted_at = now
     session.execute(
         update(Booking)
