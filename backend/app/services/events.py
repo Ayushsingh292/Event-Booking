@@ -23,27 +23,33 @@ EVENT_CODE_CONSTRAINT = "uq_events_code"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 
 
-def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
-    """Add an event with every seat available. It must start after `now`.
-
-    Code uniqueness is enforced by the database's unique constraint, which
-    also covers soft-deleted events, so their codes stay reserved.
-    """
-    if data.starts_at <= now:
+def _require_future_start(starts_at: datetime, now: datetime) -> None:
+    if starts_at <= now:
         raise StartTimeNotInFuture("An event must start in the future")
-    event = Event(**data.model_dump(), available_seats=data.total_seats)
-    session.add(event)
+
+
+def _commit_unless_code_taken(session: Session, code: str) -> None:
+    """Commit, turning a clash on the unique code into EventCodeTaken.
+
+    The constraint also covers soft-deleted events, so their codes stay reserved.
+    """
     try:
         session.commit()
     except IntegrityError as error:
         session.rollback()
         if violates_constraint(error, EVENT_CODE_CONSTRAINT):
-            raise EventCodeTaken(f"Event code {data.code} is already in use") from None
+            raise EventCodeTaken(f"Event code {code} is already in use") from None
         raise
+
+
+def create_event(session: Session, data: EventCreate, now: datetime) -> Event:
+    """Add an event with every seat available. It must start after `now`."""
+    _require_future_start(data.starts_at, now)
+    event = Event(**data.model_dump(), available_seats=data.total_seats)
+    session.add(event)
+    _commit_unless_code_taken(session, data.code)
     session.refresh(event)
     return event
-
-
 
 
 def _get_live_event_for_update(session: Session, event_id: uuid.UUID) -> Event:
@@ -65,19 +71,13 @@ def update_event(
     event = _get_live_event_for_update(session, event_id)
     if event.starts_at <= now:
         raise EventAlreadyStarted("An event that has started cannot be edited")
-    if data.starts_at <= now:
-        raise StartTimeNotInFuture("An event must start in the future")
+    _require_future_start(data.starts_at, now)
     for field, value in data.model_dump().items():
         setattr(event, field, value)
-    try:
-        session.commit()
-    except IntegrityError as error:
-        session.rollback()
-        if violates_constraint(error, EVENT_CODE_CONSTRAINT):
-            raise EventCodeTaken(f"Event code {data.code} is already in use") from None
-        raise
+    _commit_unless_code_taken(session, data.code)
     session.refresh(event)
     return event
+
 
 def _contains(term: str) -> str:
     """An ILIKE pattern matching `term` anywhere, with its wildcards taken literally."""
