@@ -8,6 +8,7 @@ database is never touched.
 import itertools
 import os
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 LOCAL_TEST_DATABASE_URL = (
@@ -25,12 +26,16 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app.api.deps import get_now  # noqa: E402
 from app.db import get_engine, get_session  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import ROLE_USER, User  # noqa: E402
+from app.models import ROLE_ADMIN, ROLE_USER, User  # noqa: E402
 from app.security import create_access_token, hash_password  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+# The application's clock is frozen here so time-based rules are deterministic.
+NOW = datetime(2027, 6, 1, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture(scope="session")
@@ -65,7 +70,14 @@ def app(db_session: Session) -> FastAPI:
     """The application, wired to the test's rolled-back session."""
     application = create_app()
     application.dependency_overrides[get_session] = lambda: db_session
+    application.dependency_overrides[get_now] = lambda: NOW
     return application
+
+
+@pytest.fixture
+def now() -> datetime:
+    """The frozen "current time" the application sees during tests."""
+    return NOW
 
 
 @pytest.fixture
@@ -99,3 +111,13 @@ def auth_headers() -> Callable[[User], dict[str, str]]:
         return {"Authorization": f"Bearer {create_access_token(user.id)}"}
 
     return _auth_headers
+
+
+@pytest.fixture
+def admin_headers(create_user, auth_headers) -> dict[str, str]:
+    return auth_headers(create_user(role=ROLE_ADMIN))
+
+
+@pytest.fixture
+def user_headers(create_user, auth_headers) -> dict[str, str]:
+    return auth_headers(create_user())
