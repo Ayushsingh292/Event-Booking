@@ -29,7 +29,14 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.api.deps import get_now  # noqa: E402
 from app.db import get_engine, get_session  # noqa: E402
 from app.main import create_app  # noqa: E402
-from app.models import ROLE_ADMIN, ROLE_USER, Event, User  # noqa: E402
+from app.models import (  # noqa: E402
+    BOOKING_CANCELLED,
+    ROLE_ADMIN,
+    ROLE_USER,
+    Booking,
+    Event,
+    User,
+)
 from app.security import create_access_token, hash_password  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -134,6 +141,32 @@ def create_event(db_session: Session) -> Callable[..., Event]:
 
     return _create_event
 
+
+
+@pytest.fixture
+def create_booking(db_session: Session) -> Callable[..., Booking]:
+    """Factory that inserts a booking directly, without touching seat counts,
+    e.g. create_booking(user, event, tickets=2, cancelled_reason="user")."""
+
+    def _create_booking(
+        user: User, event: Event, tickets: int = 2, cancelled_reason: str | None = None
+    ) -> Booking:
+        booking = Booking(
+            user_id=user.id,
+            event_id=event.id,
+            tickets=tickets,
+            unit_price_paise=event.price_paise,
+            total_price_paise=tickets * event.price_paise,
+        )
+        if cancelled_reason:
+            booking.status = BOOKING_CANCELLED
+            booking.cancellation_reason = cancelled_reason
+            booking.cancelled_at = NOW - timedelta(days=1)
+        db_session.add(booking)
+        db_session.commit()
+        return booking
+
+    return _create_booking
 
 @pytest.fixture
 def auth_headers() -> Callable[[User], dict[str, str]]:

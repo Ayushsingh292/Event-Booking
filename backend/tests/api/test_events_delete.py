@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.models import Event
+from app.models import Booking, Event
 
 
 def event_url(event_id):
@@ -96,3 +96,69 @@ def test_a_malformed_id_is_a_validation_error(client, admin_headers):
 
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["field"] == "event_id"
+
+
+# Bookings of a deleted event
+
+
+def test_confirmed_bookings_are_cancelled_with_the_event(
+    client, admin_headers, event, create_user, create_booking, db_session, now
+):
+    first = create_booking(create_user(), event, tickets=2)
+    second = create_booking(create_user(), event, tickets=3)
+
+    client.delete(event_url(event.id), headers=admin_headers)
+
+    db_session.expire_all()
+    for booking in (first, second):
+        stored = db_session.get(Booking, booking.id)
+        assert stored.status == "cancelled"
+        assert stored.cancellation_reason == "event_cancelled"
+        assert stored.cancelled_at == now
+
+
+def test_seats_are_not_restored(
+    client, admin_headers, event, create_user, create_booking, db_session
+):
+    create_booking(create_user(), event, tickets=5)
+
+    client.delete(event_url(event.id), headers=admin_headers)
+
+    db_session.expire_all()
+    assert db_session.get(Event, event.id).available_seats == 60
+
+
+def test_bookings_the_user_already_cancelled_keep_their_reason(
+    client, admin_headers, event, create_user, create_booking, db_session, now
+):
+    earlier = create_booking(create_user(), event, cancelled_reason="user")
+
+    client.delete(event_url(event.id), headers=admin_headers)
+
+    db_session.expire_all()
+    stored = db_session.get(Booking, earlier.id)
+    assert stored.cancellation_reason == "user"
+    assert stored.cancelled_at == now - timedelta(days=1)
+
+
+def test_bookings_for_other_events_are_untouched(
+    client, admin_headers, event, create_event, create_user, create_booking, db_session
+):
+    other = create_booking(create_user(), create_event(code="OTHER"))
+
+    client.delete(event_url(event.id), headers=admin_headers)
+
+    db_session.expire_all()
+    assert db_session.get(Booking, other.id).status == "confirmed"
+
+
+def test_a_refused_delete_leaves_bookings_confirmed(
+    client, admin_headers, create_event, create_user, create_booking, db_session, now
+):
+    running = create_event(starts_at=now - timedelta(hours=1))
+    booking = create_booking(create_user(), running)
+
+    client.delete(event_url(running.id), headers=admin_headers)
+
+    db_session.expire_all()
+    assert db_session.get(Booking, booking.id).status == "confirmed"
