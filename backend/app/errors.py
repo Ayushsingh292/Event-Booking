@@ -44,6 +44,11 @@ class Forbidden(AppError):
     code = "FORBIDDEN"
 
 
+class StartTimeNotInFuture(AppError):
+    status_code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    code = "START_TIME_NOT_IN_FUTURE"
+
+
 def error_response(
     status_code: int,
     code: str,

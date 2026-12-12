@@ -3,9 +3,20 @@
 import re
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_serializer
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StringConstraints,
+    field_serializer,
+)
+
+from app.models import EVENT_CATEGORIES
 
 # A deliberately simple shape check: something@something.tld with no spaces.
 # Deliverability is out of scope, so no extra validation library is needed.
@@ -59,18 +70,32 @@ class TokenResponse(BaseModel):
     user: UserOut
 
 
-Trimmed = Annotated[str, AfterValidator(str.strip)]
-EventCode = Annotated[str, AfterValidator(lambda code: code.strip().upper())]
+# Upper bounds keep values inside the database's integer columns.
+MAX_PRICE_PAISE = 1_000_000_000  # ₹1 crore per ticket
+MAX_SEATS = 1_000_000
+
+EventCode = Annotated[
+    str,
+    # The pattern is checked before uppercasing, so it accepts either case.
+    StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9_-]{1,32}$"),
+]
+EventText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+EventCategory = Literal[EVENT_CATEGORIES]
+PricePaise = Annotated[StrictInt, Field(ge=0, le=MAX_PRICE_PAISE)]
+SeatCount = Annotated[StrictInt, Field(ge=1, le=MAX_SEATS)]
 
 
 class EventCreate(BaseModel):
+    """New event input. Numbers must be real JSON integers (no "10", 2.5 or
+    true), and starts_at must carry a UTC offset so it is unambiguous."""
+
     code: EventCode
-    name: Trimmed
-    venue: Trimmed
-    category: str
-    starts_at: datetime
-    price_paise: int
-    total_seats: int
+    name: EventText
+    venue: EventText
+    category: EventCategory
+    starts_at: AwareDatetime
+    price_paise: PricePaise
+    total_seats: SeatCount
 
 
 class EventOut(BaseModel):
