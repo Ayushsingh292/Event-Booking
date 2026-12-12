@@ -10,6 +10,7 @@ import os
 import sys
 from collections.abc import Mapping
 
+from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
@@ -41,8 +42,9 @@ def main(environ: Mapping[str, str] | None = None) -> int:
     try:
         with Session(engine) as session:
             outcome = ensure_admin(session, email, password)
-    except ValueError as error:
-        print(f"Invalid admin credentials: {error}", file=sys.stderr)
+    except ValidationError as error:
+        reasons = "; ".join(f"{err['loc'][0]}: {err['msg']}" for err in error.errors())
+        print(f"Invalid admin credentials. {reasons}", file=sys.stderr)
         return 1
     finally:
         engine.dispose()
