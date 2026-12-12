@@ -79,6 +79,16 @@ def update_event(
     return event
 
 
+def delete_event(session: Session, event_id: uuid.UUID, now: datetime) -> None:
+    """Soft-delete an event that has not started. The row is kept, so its
+    code stays reserved and its bookings keep pointing at it."""
+    event = _get_live_event_for_update(session, event_id)
+    if event.starts_at <= now:
+        raise EventAlreadyStarted("An event that has started cannot be deleted")
+    event.deleted_at = now
+    session.commit()
+
+
 def _contains(term: str) -> str:
     """An ILIKE pattern matching `term` anywhere, with its wildcards taken literally."""
     escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

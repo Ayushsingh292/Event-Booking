@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_now, require_admin
@@ -81,3 +81,15 @@ def update_event(
 ) -> EventOut:
     """Replace an event's details (admin only). Seats cannot be changed here."""
     return EventOut.model_validate(event_service.update_event(session, event_id, payload, now))
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_event(
+    event_id: uuid.UUID,
+    session: Session = Depends(get_session),
+    now: datetime = Depends(get_now),
+    _admin: User = Depends(require_admin),
+) -> Response:
+    """Cancel an event that has not started (admin only)."""
+    event_service.delete_event(session, event_id, now)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
