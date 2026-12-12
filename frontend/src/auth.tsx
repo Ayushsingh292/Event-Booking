@@ -45,7 +45,10 @@ function loadSession(): Session | null {
 }
 
 /** An API call made as the logged-in user. */
-export type AuthedRequest = <T>(path: string, options?: Omit<RequestOptions, "token">) => Promise<T>;
+export type AuthedRequest = <T>(
+  path: string,
+  options?: Omit<RequestOptions, "token">,
+) => Promise<T>;
 
 type AuthContextValue = {
   user: User | null;

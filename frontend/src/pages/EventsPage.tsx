@@ -3,23 +3,36 @@ import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "../api";
 import { useAuth } from "../auth";
 import EventCard from "../components/EventCard";
+import SearchForm, { type SearchFilters } from "../components/SearchForm";
 import type { EventPage } from "../types";
 
 const PAGE_SIZE = 12;
 
 export default function EventsPage() {
   const { request } = useAuth();
+  const [filters, setFilters] = useState<SearchFilters>({});
   const [page, setPage] = useState(1);
   const [data, setData] = useState<EventPage | null>(null);
   const [loadError, setLoadError] = useState("");
   const [reloads, setReloads] = useState(0);
 
   const reload = useCallback(() => setReloads((count) => count + 1), []);
+  const searching = Object.keys(filters).length > 0;
+
+  function search(next: SearchFilters) {
+    setFilters(next);
+    setPage(1);
+  }
 
   useEffect(() => {
     let current = true;
-    const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
-    request<EventPage>(`/events?${params}`)
+    const params = new URLSearchParams({
+      ...filters,
+      page: String(page),
+      page_size: String(PAGE_SIZE),
+    });
+    const path = Object.keys(filters).length > 0 ? "/events/search" : "/events";
+    request<EventPage>(`${path}?${params}`)
       .then((result) => {
         if (!current) return;
         setData(result);
@@ -32,7 +45,7 @@ export default function EventsPage() {
     return () => {
       current = false;
     };
-  }, [page, reloads, request]);
+  }, [filters, page, reloads, request]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
 
@@ -42,6 +55,8 @@ export default function EventsPage() {
         <h1 className="text-2xl font-semibold">Upcoming events</h1>
         <p className="mt-1 text-sm text-slate-600">Times are shown in India Standard Time.</p>
       </div>
+
+      <SearchForm onSearch={search} />
 
       {loadError && (
         <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -53,7 +68,7 @@ export default function EventsPage() {
 
       {data && data.items.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-600">
-          No upcoming events right now.
+          {searching ? "No events match your search." : "No upcoming events right now."}
         </p>
       )}
 
