@@ -2,8 +2,9 @@
 
 import re
 import uuid
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 # A deliberately simple shape check: something@something.tld with no spaces.
 # Deliverability is out of scope, so no extra validation library is needed.
@@ -13,32 +14,34 @@ PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
 
 
+def _normalise_email(email: str) -> str:
+    """Emails are compared trimmed and lowercase everywhere."""
+    return email.strip().lower()
+
+
+def _require_email_shape(email: str) -> str:
+    if not EMAIL_PATTERN.match(email):
+        raise ValueError("Enter a valid email address")
+    return email
+
+
+NormalisedEmail = Annotated[str, AfterValidator(_normalise_email)]
+ValidEmail = Annotated[NormalisedEmail, AfterValidator(_require_email_shape)]
+
+
 class RegisterRequest(BaseModel):
     """Registration input. Unknown fields such as `role` are ignored."""
 
-    email: str
+    email: ValidEmail
     password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
-
-    @field_validator("email")
-    @classmethod
-    def normalise_email(cls, email: str) -> str:
-        email = email.strip().lower()
-        if not EMAIL_PATTERN.match(email):
-            raise ValueError("Enter a valid email address")
-        return email
 
 
 class LoginRequest(BaseModel):
     """Login input. Only presence is checked, so a malformed password is
     simply wrong rather than a validation error that hints at the rules."""
 
-    email: str
+    email: NormalisedEmail
     password: str
-
-    @field_validator("email")
-    @classmethod
-    def normalise_email(cls, email: str) -> str:
-        return email.strip().lower()
 
 
 class UserOut(BaseModel):
