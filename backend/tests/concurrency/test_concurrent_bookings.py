@@ -1,86 +1,20 @@
-"""Parallel booking requests against a real, committed database.
+"""Parallel booking requests never oversell an event."""
 
-Unlike the other tests, these commit for real: each request runs in its own
-thread with its own connection, exactly as concurrent users would. Tables are
-truncated afterwards.
-"""
+from functools import partial
 
-import threading
-from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from sqlalchemy import func, select
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text
-from sqlalchemy.orm import Session
-
-from app.api.deps import get_now
-from app.main import create_app
-from app.models import Booking, Event, User
-from app.security import create_access_token
-from tests.conftest import NOW
-
-
-@pytest.fixture
-def committed(engine):
-    """A session that commits for real; every table is emptied afterwards."""
-    with Session(engine) as session:
-        yield session
-    with engine.begin() as connection:
-        connection.execute(text("TRUNCATE bookings, events, users"))
-
-
-@pytest.fixture
-def client():
-    """The app with its real database sessions; only the clock is frozen."""
-    app = create_app()
-    app.dependency_overrides[get_now] = lambda: NOW
-    return TestClient(app)
-
-
-def make_users(session, count):
-    users = [User(email=f"buyer{n}@example.com", password_hash="unused") for n in range(count)]
-    session.add_all(users)
-    session.commit()
-    return users
-
-
-def make_event(session, seats):
-    event = Event(
-        code="HOT-TICKET",
-        name="Hot Ticket",
-        venue="Arena",
-        category="concert",
-        starts_at=NOW + timedelta(days=1),
-        price_paise=1_000,
-        total_seats=seats,
-        available_seats=seats,
-    )
-    session.add(event)
-    session.commit()
-    return event
+from app.models import Booking, Event
+from tests.concurrency.conftest import all_at_once, bearer, make_event, make_users
 
 
 def book_all_at_once(client, event, users, tickets_for):
-    """Every user requests at the same instant; returns the HTTP responses.
-
-    Ids are read up front: the test's session is not thread-safe, and touching
-    an expired ORM object from a worker thread would make it query the database.
-    """
     url = f"/api/events/{event.id}/bookings"
-    tokens = [create_access_token(user.id) for user in users]
-    start = threading.Barrier(len(users), timeout=30)
-
-    def book(index):
-        start.wait()
-        return client.post(
-            url,
-            json={"tickets": tickets_for(index)},
-            headers={"Authorization": f"Bearer {tokens[index]}"},
-        )
-
-    with ThreadPoolExecutor(max_workers=len(users)) as pool:
-        return list(pool.map(book, range(len(users))))
+    calls = [
+        partial(client.post, url, json={"tickets": tickets_for(i)}, headers=bearer(user))
+        for i, user in enumerate(users)
+    ]
+    return all_at_once(calls)
 
 
 def seat_accounting(session, event):
