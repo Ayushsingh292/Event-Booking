@@ -46,3 +46,62 @@ export function renderApp(path = "/") {
     </MemoryRouter>,
   );
 }
+
+export type TestEvent = {
+  id: string;
+  code: string;
+  name: string;
+  venue: string;
+  category: string;
+  starts_at: string;
+  price_paise: number;
+  total_seats: number;
+  available_seats: number;
+};
+
+let eventCounter = 0;
+
+/** An event starting `daysFromNow` days from the real clock (negative = started). */
+export function makeEvent(overrides: Partial<TestEvent> = {}, daysFromNow = 7): TestEvent {
+  eventCounter += 1;
+  return {
+    id: `e-${eventCounter}`,
+    code: `EVT-${eventCounter}`,
+    name: `Event ${eventCounter}`,
+    venue: "Town Hall, Pune",
+    category: "concert",
+    starts_at: new Date(Date.now() + daysFromNow * 86_400_000).toISOString(),
+    price_paise: 50_000,
+    total_seats: 100,
+    available_seats: 100,
+    ...overrides,
+  };
+}
+
+export function eventPage(items: TestEvent[], extra: { total?: number; page?: number } = {}) {
+  return { items, total: extra.total ?? items.length, page: extra.page ?? 1, page_size: 12 };
+}
+
+type Handler = (url: URL, init: RequestInit | undefined) => Response | Promise<Response>;
+
+/**
+ * Routes mocked fetch calls by "METHOD /path" (query string ignored); the
+ * handler gets the full URL. Unexpected calls fail the test loudly.
+ */
+export function mockApi(routes: Record<string, Handler>) {
+  const fetchMock = mockFetch();
+  fetchMock.mockImplementation(async (input, init) => {
+    const url = new URL(String(input), "http://localhost");
+    const key = `${init?.method ?? "GET"} ${url.pathname}`;
+    const handler = routes[key];
+    if (!handler) throw new Error(`Unexpected request: ${key}`);
+    return handler(url, init);
+  });
+  return fetchMock;
+}
+
+export function requestsTo(fetchMock: ReturnType<typeof mockFetch>, method: string, path: string) {
+  return fetchMock.mock.calls
+    .map(([input, init]) => ({ url: new URL(String(input), "http://localhost"), init }))
+    .filter(({ url, init }) => (init?.method ?? "GET") === method && url.pathname === path);
+}
