@@ -4,7 +4,8 @@ import { ApiError, errorMessage } from "../api";
 import { useAuth } from "../auth";
 import { fromIstInput, toIstInput } from "../format";
 import { CATEGORIES, type EventItem } from "../types";
-import { FormAlert } from "./FormParts";
+import { FormAlert, Spinner } from "./FormParts";
+import Icon from "./Icon";
 import TextField from "./TextField";
 
 // The same limits the API enforces, checked first to save a round trip.
@@ -170,56 +171,64 @@ export default function EventForm({ event, onSaved, onCancel }: Props) {
       onSubmit={handleSubmit}
       noValidate
       aria-label={creating ? "New event" : `Edit ${event.name}`}
-      className="mb-8 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="card mb-8 overflow-hidden"
     >
-      <h2 className="text-lg font-semibold">{creating ? "New event" : `Edit ${event.name}`}</h2>
-      <FormAlert>{formError}</FormAlert>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Code" {...input("code")} />
-        <TextField label="Name" {...input("name")} />
-        <TextField label="Venue" {...input("venue")} />
-        <div className="space-y-1">
-          <label htmlFor={categoryId} className="block text-sm font-medium">
-            Category
-          </label>
-          <select
-            id={categoryId}
-            value={fields.category}
-            onChange={input("category").onChange}
-            className="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 capitalize"
-          >
-            {CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
+      <div className="flex items-center gap-3 border-b border-zinc-100 bg-gradient-to-r from-indigo-50 via-white to-white px-6 py-4">
+        <span className="grid size-9 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/30">
+          <Icon name={creating ? "plus" : "edit"} />
+        </span>
+        <div>
+          <h2 className="font-bold tracking-tight text-zinc-900">
+            {creating ? "New event" : `Edit ${event.name}`}
+          </h2>
+          <p className="text-xs text-zinc-500">
+            {creating ? "Publish a new event for people to book." : "Update the event's details."}
+          </p>
         </div>
-        <TextField label="Starts at (IST)" type="datetime-local" {...input("startsAt")} />
-        <TextField label="Price (₹)" type="number" min={0} step="any" {...input("price")} />
-        {creating && (
-          <TextField label="Total seats" type="number" min={1} step={1} {...input("totalSeats")} />
+      </div>
+      <div className="space-y-5 p-6">
+        <FormAlert>{formError}</FormAlert>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField label="Code" {...input("code")} />
+          <TextField label="Name" {...input("name")} />
+          <TextField label="Venue" {...input("venue")} />
+          <div>
+            <label htmlFor={categoryId} className="label mb-1.5">
+              Category
+            </label>
+            <select
+              id={categoryId}
+              value={fields.category}
+              onChange={input("category").onChange}
+              className="input capitalize"
+            >
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+          </div>
+          <TextField label="Starts at (IST)" type="datetime-local" {...input("startsAt")} />
+          <TextField label="Price (₹)" type="number" min={0} step="any" {...input("price")} />
+          {creating && (
+            <TextField label="Total seats" type="number" min={1} step={1} {...input("totalSeats")} />
+          )}
+        </div>
+        {!creating && (
+          <p className="flex items-center gap-2 text-xs text-zinc-500">
+            <Icon name="seat" className="size-3.5" />
+            Seats can't be edited here; use Add seats in the table.
+          </p>
         )}
       </div>
-      {!creating && (
-        <p className="text-sm text-slate-500">
-          Seats can't be edited here; use Add seats in the table.
-        </p>
-      )}
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitting ? "Saving…" : creating ? "Create event" : "Save changes"}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-md border border-slate-300 px-4 py-2 hover:bg-slate-100"
-        >
+      <div className="flex justify-end gap-2 border-t border-zinc-100 bg-zinc-50/70 px-6 py-4">
+        <button type="button" onClick={onCancel} className="btn-secondary">
           Cancel
+        </button>
+        <button type="submit" disabled={submitting} className="btn-primary">
+          {submitting && <Spinner />}
+          {submitting ? "Saving…" : creating ? "Create event" : "Save changes"}
         </button>
       </div>
     </form>

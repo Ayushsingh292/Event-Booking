@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from "react-router";
 import { errorMessage } from "../api";
 import { useAuth, type FromState } from "../auth";
 import { FormAlert, SubmitButton } from "../components/FormParts";
+import AuthShell from "../components/AuthShell";
 import TextField from "../components/TextField";
 
 type FieldErrors = { email?: string; password?: string };
@@ -41,9 +42,19 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="mb-6 text-2xl font-semibold">Log in</h1>
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <AuthShell
+      title="Log in"
+      subtitle="Welcome back. Sign in to book and manage your tickets."
+      footer={
+        <>
+          New here?{" "}
+          <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-500">
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <FormAlert>{serverError}</FormAlert>
         <TextField
           label="Email"
@@ -65,12 +76,6 @@ export default function LoginPage() {
           Log in
         </SubmitButton>
       </form>
-      <p className="mt-4 text-sm text-slate-600">
-        New here?{" "}
-        <Link to="/register" className="font-medium text-indigo-700 hover:underline">
-          Create an account
-        </Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 }

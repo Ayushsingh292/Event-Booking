@@ -52,3 +52,16 @@ export function toIstInput(iso: string): string {
 export function fromIstInput(value: string): string {
   return `${value}:00+05:30`;
 }
+
+const dayMonthFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "numeric",
+  month: "short",
+});
+
+/** Day and short month in IST, e.g. { day: "8", month: "Jun" }, for date tiles. */
+export function dayAndMonth(iso: string): { day: string; month: string } {
+  const part: Record<string, string> = {};
+  for (const { type, value } of dayMonthFormat.formatToParts(new Date(iso))) part[type] = value;
+  return { day: part.day, month: part.month };
+}

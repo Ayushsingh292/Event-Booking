@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 
 import { CATEGORIES } from "../types";
+import Icon from "./Icon";
 
 /** Filters ready for the search API: only filled-in fields, prices in paise. */
 export type SearchFilters = Record<string, string>;
@@ -84,7 +85,7 @@ export default function SearchForm({ onSearch }: Props) {
 
   const field = (key: keyof Fields, label: string, type = "text", extra = {}) => (
     <div>
-      <label htmlFor={`${id}-${key}`} className="block text-xs font-medium text-slate-600">
+      <label htmlFor={`${id}-${key}`} className="label mb-1.5">
         {label}
       </label>
       <input
@@ -93,10 +94,10 @@ export default function SearchForm({ onSearch }: Props) {
         value={fields[key]}
         onChange={(event) => update(key, event.target.value)}
         aria-invalid={errors[key] ? true : undefined}
-        className="mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm aria-invalid:border-red-500"
+        className="input"
         {...extra}
       />
-      {errors[key] && <p className="mt-1 text-xs text-red-600">{errors[key]}</p>}
+      {errors[key] && <p className="field-error">{errors[key]}</p>}
     </div>
   );
 
@@ -105,20 +106,37 @@ export default function SearchForm({ onSearch }: Props) {
       role="search"
       onSubmit={handleSubmit}
       noValidate
-      className="mb-8 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      className="card p-5 shadow-[0_24px_48px_-24px_rgb(24_24_27/0.25)] sm:p-6"
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {field("name", "Name")}
-        {field("venue", "Venue")}
+      <div className="grid gap-4 md:grid-cols-[1.4fr_1.2fr_1fr]">
         <div>
-          <label htmlFor={`${id}-category`} className="block text-xs font-medium text-slate-600">
+          <label htmlFor={`${id}-name`} className="label mb-1.5">
+            Name
+          </label>
+          <div className="relative">
+            <Icon
+              name="search"
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-zinc-400"
+            />
+            <input
+              id={`${id}-name`}
+              value={fields.name}
+              onChange={(event) => update("name", event.target.value)}
+              placeholder="Artist, show or conference"
+              className="input pl-10"
+            />
+          </div>
+        </div>
+        {field("venue", "Venue", "text", { placeholder: "City or venue" })}
+        <div>
+          <label htmlFor={`${id}-category`} className="label mb-1.5">
             Category
           </label>
           <select
             id={`${id}-category`}
             value={fields.category}
             onChange={(event) => update("category", event.target.value)}
-            className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm capitalize"
+            className="input capitalize"
           >
             <option value="">Any category</option>
             {CATEGORIES.map((category) => (
@@ -128,31 +146,27 @@ export default function SearchForm({ onSearch }: Props) {
             ))}
           </select>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {field("minPrice", "Min price (₹)", "number", { min: 0, step: "any" })}
-          {field("maxPrice", "Max price (₹)", "number", { min: 0, step: "any" })}
-        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]">
+        {field("minPrice", "Min price (₹)", "number", { min: 0, step: "any", placeholder: "0" })}
+        {field("maxPrice", "Max price (₹)", "number", { min: 0, step: "any", placeholder: "Any" })}
         {field("dateFrom", "From", "date")}
         {field("dateTo", "To", "date")}
-        <div className="flex items-end gap-2 sm:col-span-2">
-          <button
-            type="submit"
-            className="rounded-md bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
-          >
+        <div className="col-span-2 flex items-end gap-2 lg:col-span-1">
+          <button type="submit" className="btn-primary flex-1 lg:flex-none">
+            <Icon name="search" />
             Search
           </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="rounded-md border border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-100"
-          >
+          <button type="button" onClick={handleClear} className="btn-secondary">
             Clear
           </button>
-          <p className="ml-auto self-center text-xs text-slate-500">
-            A From date in the past also shows events that have already happened.
-          </p>
         </div>
       </div>
+      <p className="mt-4 flex items-center gap-1.5 text-xs text-zinc-500">
+        <Icon name="calendar" className="size-3.5" />A From date in the past also shows events that
+        have already happened.
+      </p>
     </form>
   );
 }
