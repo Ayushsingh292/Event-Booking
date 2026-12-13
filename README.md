@@ -100,7 +100,7 @@ backend/
 frontend/
   src/            pages/, components/, auth.tsx, api.ts, format.ts, *.test.tsx
 docs/             ARCHITECTURE.md, test-report/, screenshots/
-prompts/          raw AI session exports
+prompts/          AI session exports (.jsonl) and the list of prompts I typed
 ```
 
 ## API
@@ -307,7 +307,26 @@ event that has started; one booking is mid-cancel:
 
 Every commit made with it carries the trailer
 `Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>` after two blank lines, as
-the brief requires. The complete, unedited session history is in [prompts/](prompts/).
+the brief requires. The session history is in [prompts/](prompts/), described below.
+
+### Session history (`prompts/`)
+
+| File | What it holds |
+| --- | --- |
+| [user-prompts.md](prompts/user-prompts.md) | Every prompt I typed in the main session, verbatim and in order (39 prompts) |
+| [session-main.jsonl](prompts/session-main.jsonl) | The main Claude Code session as exported: my messages, Claude's replies, and every tool call and its output |
+| [session-main-subagent.jsonl](prompts/session-main-subagent.jsonl) | The one helper agent that session started |
+
+The `.jsonl` files are the Claude Code transcripts with three changes, made by a
+script rather than by hand:
+
+- **Secrets redacted:** database connection strings and passwords, the JWT secret, the
+  admin email and password hash, and my personal email, each replaced with `<REDACTED>`.
+- **Local paths redacted:** my home folder is replaced with `<HOME>`.
+- **Internal records removed:** the model's hidden reasoning blocks and the tool's
+  telemetry records (API request metadata), which are not part of the conversation.
+
+Messages, replies, tool calls and tool outputs are otherwise unchanged.
 
 ### How I used it
 
