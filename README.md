@@ -359,7 +359,6 @@ Messages, replies, tool calls and tool outputs are otherwise unchanged.
 
 ### Reflection
 
-> **Note to the author: rewrite this section in your own words before submitting.**
 
 Working with an AI agent changed where my time went: less typing, more deciding. The
 most valuable step was the first one, making it list the ambiguities in the brief
