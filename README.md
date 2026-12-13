@@ -62,7 +62,7 @@ bookings and cancellations are covered by real concurrency tests.
 | Backend | Python 3.13, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, Argon2 |
 | Database | PostgreSQL (separate development and test databases) |
 | Backend tests | Pytest, pytest-cov, against a real PostgreSQL database |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router; Plus Jakarta Sans (Google Fonts) and inline SVG icons, no UI library |
 | Frontend tests | Vitest, React Testing Library, user-event, jsdom |
 
 Dependencies were kept to what the problem needs: no ORM repository layer, no HTTP
