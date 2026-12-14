@@ -8,6 +8,7 @@ bookings and cancellations are covered by real concurrency tests.
 ![Upcoming events](docs/screenshots/02-events.png)
 
 - **Live demo:** <https://event-booking-orpin.vercel.app>
+- **Admin login:** email - Ayush@example.com password - Ayush@123
 - **Design decisions:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Test report:** [docs/test-report/](docs/test-report/)
 - **AI session history:** [prompts/](prompts/)
